@@ -149,6 +149,8 @@ class SocialMediaServiceProvider extends ServiceProvider implements UninstallExt
 
                     $router->get('redirect/facebook', [FacebookController::class, 'redirect'])->name('social-media.oauth.connect.facebook');
                     $router->get('callback/facebook', [FacebookController::class, 'callback'])->name('social-media.oauth.callback.facebook');
+                    $router->get('select/facebook', [FacebookController::class, 'selectPage'])->name('social-media.oauth.select.facebook');
+                    $router->post('select/facebook', [FacebookController::class, 'storeSelectedPage'])->name('social-media.oauth.select.facebook.store');
 
                     $router->get('redirect/linkedin', [LinkedinController::class, 'redirect'])->name('social-media.oauth.connect.linkedin');
                     $router->get('callback/linkedin', [LinkedinController::class, 'callback'])->name('social-media.oauth.callback.linkedin');

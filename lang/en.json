@@ -4471,5 +4471,9 @@
     "Verified": "Verified",
     "Processing": "Processing",
     "Pending": "Pending",
-    "Disconnected": "Disconnected"
+    "Disconnected": "Disconnected",
+    "Select a Facebook Page": "Select a Facebook Page",
+    "Choose which Facebook Page to connect.": "Choose which Facebook Page to connect.",
+    "Connect this Page": "Connect this Page",
+    "Followers": "Followers"
 }

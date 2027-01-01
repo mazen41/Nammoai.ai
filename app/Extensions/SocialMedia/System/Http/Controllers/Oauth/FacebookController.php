@@ -67,7 +67,6 @@ class FacebookController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
-
         $fb = new Facebook;
 
         $code = $request->get('code');
@@ -81,23 +80,22 @@ class FacebookController extends Controller
         }
 
         try {
-
             $token = $fb->getAccessToken($code)->throw()->json('access_token');
 
             $fb->setToken($token);
 
-            $page = $fb->getPagesInfo(['name,username,picture,access_token,followers_count,fan_count'])->throw()->json('data');
+            $pages = collect($fb->getPagesInfo(['name,username,picture,access_token,followers_count,fan_count'])->throw()->json('data'))
+                ->filter(fn ($page) => data_get($page, 'id') && data_get($page, 'access_token'))
+                ->values()
+                ->all();
 
-            $page = Arr::first($page);
-
-            if (! $page) {
+            if (! $pages) {
                 return redirect()->route($this->getBackCacheRoute())
                     ->with([
                         'type'    => 'error',
                         'message' => 'Something went wrong, please try again.',
                     ]);
             }
-
         } catch (Exception $exception) {
             return redirect()->route($this->getBackCacheRoute())
                 ->with([
@@ -107,11 +105,142 @@ class FacebookController extends Controller
         }
 
         $platformId = Cache::get($this->cacheKey());
+        $backRoute = $this->getBackCacheRoute();
+
+        // More than one Page: let the user pick instead of silently
+        // connecting the first Page Facebook returns. Page access
+        // tokens stay in the server-side session only.
+        if (count($pages) > 1) {
+            session()->put($this->pageSelectionSessionKey(), [
+                'pages'       => $pages,
+                'platform_id' => $platformId,
+                'back_route'  => $backRoute,
+                'expires_at'  => now()->addMinutes(10)->timestamp,
+            ]);
+
+            return redirect()->route('social-media.oauth.select.facebook');
+        }
+
+        $this->savePage(Arr::first($pages), $platformId);
+        Cache::forget($this->cacheKey());
+
+        return redirect()->route($backRoute)
+            ->with([
+                'type'    => 'success',
+                'message' => trans('Facebook account connected successfully.'),
+            ]);
+    }
+
+    public function selectPage(): mixed
+    {
+        $selection = $this->pendingPageSelection();
+
+        if (! $selection) {
+            return redirect()->route('dashboard.user.social-media.platforms')
+                ->with([
+                    'type'    => 'error',
+                    'message' => 'Something went wrong, please try again.',
+                ]);
+        }
+
+        // Never expose Page access tokens to the view.
+        $pages = collect($selection['pages'])->map(fn ($page) => [
+            'id'              => data_get($page, 'id'),
+            'name'            => data_get($page, 'name'),
+            'username'        => data_get($page, 'username'),
+            'picture'         => data_get($page, 'picture.data.url'),
+            'followers_count' => (int) (data_get($page, 'followers_count') ?? data_get($page, 'fan_count') ?? 0),
+        ])->all();
+
+        return view('social-media::oauth.facebook-select-page', [
+            'pages'      => $pages,
+            'back_route' => $selection['back_route'] ?? 'dashboard.user.social-media.platforms',
+        ]);
+    }
+
+    public function storeSelectedPage(Request $request): RedirectResponse
+    {
+        $selection = $this->pendingPageSelection();
+
+        if (! $selection) {
+            return redirect()->route('dashboard.user.social-media.platforms')
+                ->with([
+                    'type'    => 'error',
+                    'message' => 'Something went wrong, please try again.',
+                ]);
+        }
+
+        $pageId = (string) $request->input('page_id');
+
+        $page = collect($selection['pages'])
+            ->first(fn ($page) => (string) data_get($page, 'id') === $pageId);
+
+        if (! $page) {
+            return redirect()->route('social-media.oauth.select.facebook')
+                ->with([
+                    'type'    => 'error',
+                    'message' => 'Something went wrong, please try again.',
+                ]);
+        }
+
+        $this->savePage($page, $selection['platform_id'] ?? null);
+
+        session()->forget($this->pageSelectionSessionKey());
+        Cache::forget($this->cacheKey());
+
+        return redirect()->route($selection['back_route'] ?? 'dashboard.user.social-media.platforms')
+            ->with([
+                'type'    => 'success',
+                'message' => trans('Facebook account connected successfully.'),
+            ]);
+    }
+
+    private function pageSelectionSessionKey(): string
+    {
+        return 'facebook_page_selection.' . Auth::id();
+    }
+
+    private function pendingPageSelection(): ?array
+    {
+        $selection = session()->get($this->pageSelectionSessionKey());
+
+        if (! is_array($selection) || empty($selection['pages'])) {
+            return null;
+        }
+
+        if (($selection['expires_at'] ?? 0) < now()->timestamp) {
+            session()->forget($this->pageSelectionSessionKey());
+
+            return null;
+        }
+
+        return $selection;
+    }
+
+    private function savePage(array $page, mixed $platformId): void
+    {
         $followersCount = (int) (
             data_get($page, 'followers_count')
             ?? data_get($page, 'fan_count')
             ?? 0
         );
+
+        $pageAccessToken = data_get($page, 'access_token');
+        $pageId = data_get($page, 'id');
+
+        $credentials = [
+            'type'                    => 'user',
+            'platform_id'             => $pageId,
+            'name'                    => data_get($page, 'name'),
+            'username'                => data_get($page, 'username'),
+            'picture'                 => self::downloadImageToStorage(data_get($page, 'picture.data.url')),
+
+            'access_token'           => $pageAccessToken,
+            'access_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
+
+            'refresh_token'           => $pageAccessToken,
+            'refresh_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
+        ];
 
         if ($platformId && is_numeric($platformId)) {
             $platform = SocialMediaPlatform::query()
@@ -121,66 +250,29 @@ class FacebookController extends Controller
                 ->first();
 
             if ($platform) {
-                $pageAccessToken = data_get($page, 'access_token');
-                $pageId = data_get($page, 'id');
-
                 $platform->update([
-                    'credentials' => [
-                        'type'                    => 'user',
-                        'platform_id'             => $pageId,
-                        'name'                    => data_get($page, 'name'),
-                        'username'                => data_get($page, 'username'),
-                        'picture'                 => self::downloadImageToStorage(data_get($page, 'picture.data.url')),
-
-                        'access_token'           => $pageAccessToken,
-                        'access_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-
-                        'refresh_token'           => $pageAccessToken,
-                        'refresh_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-                    ],
-                    'connected_at'     => now(),
-                    'expires_at'       => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-                    'followers_count'  => $followersCount,
+                    'credentials'     => $credentials,
+                    'connected_at'    => now(),
+                    'expires_at'      => config('social-media.facebook.access_token_expire_at', now()->addDay()),
+                    'followers_count' => $followersCount,
                 ]);
 
                 $this->subscribePageToWebhook($pageId, $pageAccessToken);
             }
 
-            Cache::forget($this->cacheKey());
-
-        } else {
-            $pageAccessToken = data_get($page, 'access_token');
-            $pageId = data_get($page, 'id');
-
-            SocialMediaPlatform::query()->create([
-                'user_id'     => Auth::id(),
-                'platform'    => PlatformEnum::facebook->value,
-                'credentials' => [
-                    'type'                    => 'user',
-                    'platform_id'             => $pageId,
-                    'name'                    => data_get($page, 'name'),
-                    'username'                => data_get($page, 'username'),
-                    'picture'                 => self::downloadImageToStorage(data_get($page, 'picture.data.url')),
-
-                    'access_token'           => $pageAccessToken,
-                    'access_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-
-                    'refresh_token'           => $pageAccessToken,
-                    'refresh_token_expire_at' => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-                ],
-                'connected_at'    => now(),
-                'expires_at'      => config('social-media.facebook.access_token_expire_at', now()->addDay()),
-                'followers_count' => $followersCount,
-            ]);
-
-            $this->subscribePageToWebhook($pageId, $pageAccessToken);
+            return;
         }
 
-        return redirect()->route($this->getBackCacheRoute())
-            ->with([
-                'type'    => 'success',
-                'message' => trans('Facebook account connected successfully.'),
-            ]);
+        SocialMediaPlatform::query()->create([
+            'user_id'         => Auth::id(),
+            'platform'        => PlatformEnum::facebook->value,
+            'credentials'     => $credentials,
+            'connected_at'    => now(),
+            'expires_at'      => config('social-media.facebook.access_token_expire_at', now()->addDay()),
+            'followers_count' => $followersCount,
+        ]);
+
+        $this->subscribePageToWebhook($pageId, $pageAccessToken);
     }
 
     public function webhook(Request $request)

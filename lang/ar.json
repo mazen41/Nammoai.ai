@@ -4508,5 +4508,9 @@
     "Verified": "تم التحقق",
     "Processing": "جارٍ المعالجة",
     "Pending": "قيد الانتظار",
-    "Disconnected": "غير متصل"
+    "Disconnected": "غير متصل",
+    "Select a Facebook Page": "اختر صفحة فيسبوك",
+    "Choose which Facebook Page to connect.": "اختر صفحة فيسبوك التي تريد ربطها.",
+    "Connect this Page": "ربط هذه الصفحة",
+    "Followers": "المتابعون"
 }
