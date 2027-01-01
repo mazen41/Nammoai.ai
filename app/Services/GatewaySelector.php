@@ -14,6 +14,6 @@ class GatewaySelector
             return resolve($service);
         }
 
-        throw new RuntimeException($error);
+        throw new RuntimeException(__($error));
     }
 }

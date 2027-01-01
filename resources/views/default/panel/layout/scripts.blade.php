@@ -23,7 +23,14 @@
 
 <script>
 	var magicai_localize = {
-		@foreach (json_decode(file_get_contents(base_path('lang/en.json')), true) as $key => $value)
+		@php
+            $magicaiLocalize = json_decode(file_get_contents(base_path('lang/en.json')), true) ?: [];
+            $magicaiLocaleFile = base_path('lang/' . app()->getLocale() . '.json');
+            if (app()->getLocale() !== 'en' && file_exists($magicaiLocaleFile)) {
+                $magicaiLocalize = array_merge($magicaiLocalize, json_decode(file_get_contents($magicaiLocaleFile), true) ?: []);
+            }
+        @endphp
+        @foreach ($magicaiLocalize as $key => $value)
 			@php
 				$safeKey = preg_replace('/[^a-zA-Z0-9_]/', '_', strtolower($key));
 				if (is_numeric($safeKey[0])) {

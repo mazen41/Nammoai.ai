@@ -535,7 +535,9 @@ class PaymentProcessController extends Controller
         }
 
         try {
-            if (is_null($gateway)) {
+            // Admin-granted / free subscriptions have no payment gateway
+            // (e.g. paid_with = "admin"); never flash a toast from Blade.
+            if (! $gateway || ! config("services.{$gateway}.class")) {
                 return false;
             }
 
@@ -545,7 +547,7 @@ class PaymentProcessController extends Controller
 
             return GatewaySelector::selectGateway($gateway)::checkIfTrial();
         } catch (Exception $e) {
-            return back()->with(['message' => $e->getMessage(), 'type' => 'error']);
+            return false;
         }
     }
 
