@@ -6,28 +6,28 @@
 	$filters = [];
 	if ($plansSubscriptionMonthly->count() > 0) {
 		$titlebar_links[] = [
-			'label' => 'Monthly',
+			'label' => __('Monthly'),
 			'link' => '#monthly',
 		];
 		$filters[] = 'Monthly';
 	}
 	if ($plansSubscriptionAnnual->count() > 0) {
 		$titlebar_links[] = [
-			'label' => 'Yearly',
+			'label' => __('Yearly'),
 			'link' => '#yearly',
 		];
 		$filters[] = 'Yearly';
 	}
 	if ($prepaidplans->count() > 0) {
 		$titlebar_links[] = [
-			'label' => 'Pre-Paid',
+			'label' => __('Pre-Paid'),
 			'link' => '#pre-paid',
 		];
 		$filters[] = 'Pre-Paid';
 	}
 	if ($plansSubscriptionLifetime->count() > 0) {
 		$titlebar_links[] = [
-			'label' => 'Lifetime',
+			'label' => __('Lifetime'),
 			'link' => '#lifetime',
 		];
 		$filters[] = 'Lifetime';
@@ -59,7 +59,7 @@
 								<x-button
 									class="hover:text-red-500"
 									variant="link"
-									onclick="return confirm('Are you sure to cancel your plan? You will lose your remaining usage.');"
+									onclick="return confirm('{{ __('Are you sure to cancel your plan? You will lose your remaining usage.') }}');"
 									href="{{ route('dashboard.user.payment.cancelActiveSubscription') }}"
 								>
 									{{ __('Cancel My Plan') }}

@@ -12,6 +12,17 @@
 
 @section('content')
     <div class="py-10">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <p class="m-0 font-heading text-lg font-semibold">
+                {{ __('Total Articles') }}: {{ $items->total() }}
+            </p>
+            <input
+                class="w-full max-w-xs rounded-xl border border-foreground/10 bg-background px-4 py-2.5 text-sm"
+                type="search"
+                placeholder="{{ __('Search articles...') }}"
+                oninput="document.querySelectorAll('[data-kb-row]').forEach(r => r.style.display = r.textContent.toLowerCase().includes(this.value.toLowerCase()) ? '' : 'none')"
+            >
+        </div>
         <x-table>
             <x-slot:head>
                 <tr>
@@ -35,7 +46,7 @@
 
             <x-slot:body>
                 @foreach ($items as $entry)
-                    <tr id="template-{{ $entry->id }}">
+                    <tr id="template-{{ $entry->id }}" data-kb-row>
                         <td>
                             {{ $entry->id }}
                         </td>
@@ -88,6 +99,13 @@
                         </td>
                     </tr>
                 @endforeach
+                @if ($items->isEmpty())
+                    <tr>
+                        <td class="py-10 text-center opacity-60" colspan="5">
+                            {{ __('No knowledge base articles found') }}
+                        </td>
+                    </tr>
+                @endif
             </x-slot:body>
         </x-table>
     </div>
