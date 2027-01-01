@@ -23,7 +23,9 @@ class SocialMediaPostStoreRequest extends FormRequest
             PlatformEnum::instagram->value,
         ], true);
 
-        $imageRule = ($platform === PlatformEnum::instagram->value || $isStoryImagePlatform) ? 'required' : 'sometimes';
+        $isDraft = filter_var($this->get('save_draft'), FILTER_VALIDATE_BOOLEAN);
+
+        $imageRule = (! $isDraft && ($platform === PlatformEnum::instagram->value || $isStoryImagePlatform)) ? 'required' : 'sometimes';
 
         $requiresVideo = in_array($platform, [
             PlatformEnum::tiktok->value,
@@ -31,7 +33,7 @@ class SocialMediaPostStoreRequest extends FormRequest
             PlatformEnum::youtube_shorts->value,
         ], true);
 
-        $videoRule = $requiresVideo ? 'required' : 'sometimes';
+        $videoRule = (! $isDraft && $requiresVideo) ? 'required' : 'sometimes';
 
         return [
             'user_id'                  => 'required',
@@ -46,15 +48,16 @@ class SocialMediaPostStoreRequest extends FormRequest
             'post_type'                => 'sometimes|in:post,story',
             'link'                     => 'sometimes',
             'is_personalized_content'  => 'sometimes',
-            'tone'                     => 'required',
+            'tone'                     => $isDraft ? 'sometimes|nullable' : 'required',
             'content'                  => 'required|min:1|max:' . (is_numeric($limit) ? $limit : 300),
             'image'                    => $imageRule,
             'images'                   => 'sometimes',
             'images.*'                 => 'nullable',
             'video'                    => $videoRule,
-            'selectedUserPlatforms'	   => 'required_without:connected_account_id|array',
+            'selectedUserPlatforms'	   => $isDraft ? 'sometimes|nullable|array' : 'required_without:connected_account_id|array',
             'selectedUserPlatforms.*'  => 'exists:ext_social_media_platforms,id',
-            'connected_account_id'     => 'required_without:selectedUserPlatforms|nullable|exists:connected_accounts,id',
+            'connected_account_id'     => $isDraft ? 'sometimes|nullable|exists:connected_accounts,id' : 'required_without:selectedUserPlatforms|nullable|exists:connected_accounts,id',
+            'save_draft'               => 'sometimes|boolean',
             'status'                   => 'sometimes',
         ];
     }
@@ -62,13 +65,23 @@ class SocialMediaPostStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'content.required'                  => 'Please enter post content',
+            'content.required'                  => __('Please enter post content'),
         ];
     }
 
     protected function prepareForValidation(): void
     {
-        if ($this->request->get('post_now')) {
+        if (filter_var($this->request->get('save_draft'), FILTER_VALIDATE_BOOLEAN)) {
+            $this->merge([
+                'post_now'          => false,
+                'save_draft'        => true,
+                'scheduled_at'      => null,
+                'repeat_start_date' => null,
+                'repeat_time'       => null,
+                'is_repeated'       => false,
+                'status'            => StatusEnum::draft->value,
+            ]);
+        } elseif ($this->request->get('post_now')) {
             $this->merge([
                 'post_now'          => true,
                 'scheduled_at'      => now()->format('Y-m-d H:i'),

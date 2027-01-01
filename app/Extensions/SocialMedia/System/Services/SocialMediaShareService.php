@@ -43,6 +43,14 @@ class SocialMediaShareService
                 'platform_count' => count($selectedUserPlatforms),
             ]);
 
+            if (empty($selectedUserPlatforms) && ($data['status'] ?? null) === 'draft') {
+                $created = array_merge($data, [
+                    'social_media_platform_id' => null,
+                    'connected_account_id' => null,
+                ]);
+                $posts[] = SocialMediaPost::query()->create($created)->getKey();
+            }
+
             foreach ($selectedUserPlatforms as $selectedUserPlatform) {
                 $created = array_merge($data, [
                     'social_media_platform_id' => $selectedUserPlatform,

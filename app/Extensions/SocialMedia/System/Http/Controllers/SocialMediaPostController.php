@@ -231,7 +231,11 @@ class SocialMediaPostController extends Controller
             \Log::info('[POST NOW] NOT dispatching PublisherDriver (post_now is false/missing)');
         }
 
-        return response()->json(['status' => 'success', 'message' => trans('Post created successfully')]);
+        return response()->json([
+            'status'  => 'success',
+            'message' => $request->get('save_draft') ? __('Draft saved successfully') : trans('Post created successfully'),
+            'post_ids' => $posts->pluck('id')->toArray(),
+        ]);
     }
 
     public function update(SocialMediaPostUpdateRequest $request, SocialMediaPost $post): JsonResponse

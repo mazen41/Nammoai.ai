@@ -882,6 +882,16 @@
                                     </span>
                                 </x-button>
 
+                                <x-button
+                                    class="w-full text-2xs font-semibold"
+                                    @click.prevent="saveDraft"
+                                    variant="outline"
+                                    type="button"
+                                    ::disabled="isPosting"
+                                >
+                                    @lang('Save Draft')
+                                </x-button>
+
                                 {{-- Schedule Modal --}}
                                 <x-modal
                                     class:modal-head="border-b-0"
@@ -1271,6 +1281,45 @@
                             }
                         } catch (error) {
                             console.error('[POST NOW] Error:', error);
+                        } finally {
+                            this.isPosting = false;
+                        }
+                    },
+                    async saveDraft() {
+                        if (this.isPosting) return;
+                        this.isPosting = true;
+                        let formData = new FormData(this.$refs.form);
+                        formData.append('save_draft', 1);
+                        formData.append('social_media_platform', this.currentPlatform);
+                        formData.append('post_type', this.isStory ? 'story' : 'post');
+                        if (this.connectedAccountId) {
+                            formData.set('connected_account_id', this.connectedAccountId);
+                            formData.delete('selectedUserPlatforms[]');
+                        }
+                        if (this.requiresSingleImage && this.images[this.carouselIndex]) {
+                            formData.set('images', JSON.stringify([this.images[this.carouselIndex]]));
+                            formData.set('image', this.images[this.carouselIndex]);
+                        }
+                        try {
+                            let response = await fetch("{{ route('dashboard.user.social-media.post.store') }}", {
+                                method: "POST",
+                                headers: {
+                                    "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                                    "Accept": "application/json"
+                                },
+                                body: formData
+                            });
+                            let result = await response.json();
+                            if (result.status === 'success') {
+                                toastr.success(result.message);
+                                setTimeout(() => {
+                                    window.location.href = '{{ route('dashboard.user.social-media.post.index') }}';
+                                }, 500);
+                            } else {
+                                toastr.error(result.message || Object.values(result.errors || {}).flat()[0] || '{{ __('Save Draft') }}');
+                            }
+                        } catch (error) {
+                            console.error('[SAVE DRAFT] Error:', error);
                         } finally {
                             this.isPosting = false;
                         }
