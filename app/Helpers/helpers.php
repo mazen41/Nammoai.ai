@@ -1822,7 +1822,10 @@ if (! function_exists('number_shorten')) {
     function number_shorten($number, $precision = 3)
     {
         $suffixes = ['', __('K'), __('M'), __('B'), __('T'), __('Qa'), __('Qi')];
-        $index = (int) log(abs($number), 1000);
+        $absNumber = abs((float) $number);
+        // log(0) is -INF and casting it to int throws on PHP 8.1+;
+        // free users with 0 credits hit this on dashboard/payment pages.
+        $index = $absNumber > 0 ? (int) floor(log($absNumber, 1000)) : 0;
         $index = max(0, min(count($suffixes) - 1, $index));
         $shortNumber = $number / (1000 ** $index);
         $formatted = rtrim(rtrim(number_format($shortNumber, $precision), '0'), '.');
