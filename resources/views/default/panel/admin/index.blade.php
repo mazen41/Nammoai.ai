@@ -79,7 +79,7 @@
 
         {{-- beging: brand-header-caption --}}
         <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-bold">Hey {{ auth()?->user()?->name }} 👋</h2>
+            <h2 class="font-bold">{{ __('Hey') }} {{ auth()?->user()?->name }} 👋</h2>
             <x-modal
                 class:modal-body="p-8"
                 title="{{ __('Customize the widgets') }}"
