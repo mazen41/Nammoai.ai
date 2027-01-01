@@ -139,7 +139,7 @@
 							>
 								<x-tabler-upload class="w-12 h-12 text-gray-400" />
 							</svg>
-							<p class="text-gray-600 {{ old('image') ? 'hidden': '' }}">Fotoğraf yüklemek için tıklayın</p>
+							<p class="text-gray-600 {{ old('image') ? 'hidden': '' }}">{{ __('Click to upload a photo') }}</p>
 						</div>
 						<img id="preview" src="{{ old('image') ? '/uploads/'.old('image') : '' }}" class="{{ old('image') ? '' : 'hidden' }} w-full h-64 object-cover rounded-lg" />
 					</div>
@@ -155,7 +155,7 @@
 					<input type="hidden" name="image" id="image" value="{{ old('image') }}">
 
 					<!-- Yükleme Durumu -->
-					<p id="uploadStatus" class="text-center text-gray-500 mt-4 hidden">Yükleniyor...</p>
+					<p id="uploadStatus" class="text-center text-gray-500 mt-4 hidden">{{ __('Uploading...') }}</p>
 				</div>
 
 				<div class="flex">

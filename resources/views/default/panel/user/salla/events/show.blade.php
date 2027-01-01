@@ -1,7 +1,7 @@
 @extends('panel.layout.app', ['disable_tblr' => true])
 @section('title', __('Webhook Event').' #'.$event->id)
 @section('titlebar_actions', '')
-@section('titlebar_subtitle', __('Event details from:').' '.$connection->store_name ?? 'Unknown Store')
+@section('titlebar_subtitle', __('Event details from:').' '.$connection->store_name ?? __('Unknown Store'))
 
 @section('content')
     <div class="py-10">

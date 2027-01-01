@@ -26,7 +26,7 @@
                         <div class="flex items-center justify-between">
                             <div>
                                 <h3 class="text-lg font-semibold mb-1">
-                                    {{ $connection->store_name ?? 'Unknown Store' }}
+                                    {{ $connection->store_name ?? __('Unknown Store') }}
                                 </h3>
                                 @if ($connection->store_domain)
                                     <p class="text-sm text-gray-600 dark:text-gray-400">
@@ -42,9 +42,9 @@
                             <div class="text-right">
                                 <span class="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium @if($connection->connection_status === 'connected') bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 @else bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400 @endif">
                                     @if($connection->connection_status === 'connected')
-                                        Connected
+                                        @lang('Connected')
                                     @else
-                                        Disconnected
+                                        @lang('Disconnected')
                                     @endif
                                 </span>
                             </div>

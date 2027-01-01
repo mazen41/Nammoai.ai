@@ -222,7 +222,7 @@
 
                 <div class="mx-auto mt-10 min-w-80 max-w-80 overflow-hidden rounded-2xl border border-gray-100 bg-[#f1f2f6] shadow-lg">
                     <div class="border-b border-gray-300 bg-white px-4 py-4">
-                        <p class="m-0 text-sm font-semibold text-black">Phone Number</p>
+                        <p class="m-0 text-sm font-semibold text-black">{{ __('Phone Number') }}</p>
                     </div>
                     <div
                         class="relative min-h-[500px] bg-cover bg-center p-4"
@@ -238,8 +238,8 @@
                                 <div class="rounded-2xl bg-white px-4 py-2 text-[15px] leading-tight text-gray-800 shadow">
                                     <p
                                         class="break-words"
-                                        x-text="content || 'This is what your campaign will look like.'"
-                                    >This is what your campaign will look like.</p>
+                                        x-text="content || '{{ __('This is what your campaign will look like.') }}'"
+                                    >{{ __('This is what your campaign will look like.') }}</p>
                                     <span class="mt-1 block text-right text-[12px] text-gray-400">09:30 AM</span>
                                 </div>
                             </div>

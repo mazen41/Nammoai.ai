@@ -1,7 +1,7 @@
 @extends('panel.layout.app', ['disable_tblr' => true])
 @section('title', __('Salla Webhook Events'))
 @section('titlebar_actions', '')
-@section('titlebar_subtitle', __('Webhook events from:').' '.$connection->store_name ?? 'Unknown Store')
+@section('titlebar_subtitle', __('Webhook events from:').' '.$connection->store_name ?? __('Unknown Store'))
 
 @section('content')
     <div class="py-10">
@@ -60,30 +60,30 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-sm">
                                         @if($event->signature_verified)
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                                                Verified
+                                                @lang('Verified')
                                             </span>
                                         @else
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                                Failed
+                                                @lang('Failed')
                                             </span>
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm">
                                         @if($event->processing_status === 'completed')
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                                                Completed
+                                                @lang('Completed')
                                             </span>
                                         @elseif($event->processing_status === 'failed')
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                                Failed
+                                                @lang('Failed')
                                             </span>
                                         @elseif($event->processing_status === 'processing')
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
-                                                Processing
+                                                @lang('Processing')
                                             </span>
                                         @else
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400">
-                                                Pending
+                                                @lang('Pending')
                                             </span>
                                         @endif
                                     </td>

@@ -1,7 +1,7 @@
 @extends('panel.layout.app', ['disable_tblr' => true])
 @section('title', __('Salla Order').' #'.$order->salla_order_id)
 @section('titlebar_actions', '')
-@section('titlebar_subtitle', __('Order details from:').' '.$connection->store_name ?? 'Unknown Store')
+@section('titlebar_subtitle', __('Order details from:').' '.$connection->store_name ?? __('Unknown Store'))
 
 @section('content')
     <div class="py-10">
@@ -39,7 +39,7 @@
                         </p>
                         <p class="font-medium text-lg">
                             @if($order->deleted_at)
-                                <span class="text-red-600 dark:text-red-400">Deleted</span>
+                                <span class="text-red-600 dark:text-red-400">{{ __('Deleted') }}</span>
                             @else
                                 {{ $order->status_name ?? $order->status }}
                             @endif

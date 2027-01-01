@@ -1,7 +1,7 @@
 @extends('panel.layout.app', ['disable_tblr' => true])
 @section('title', __('Salla Orders'))
 @section('titlebar_actions', '')
-@section('titlebar_subtitle', __('Manage orders from:').' '.$connection->store_name ?? 'Unknown Store')
+@section('titlebar_subtitle', __('Manage orders from:').' '.$connection->store_name ?? __('Unknown Store'))
 
 @section('content')
     <div class="py-10">
@@ -60,7 +60,7 @@
                                     <td class="px-6 py-4 whitespace-nowrap text-sm">
                                         @if($order->deleted_at)
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                                Deleted
+                                                @lang('Deleted')
                                             </span>
                                         @else
                                             <span class="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">

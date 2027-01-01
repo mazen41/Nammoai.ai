@@ -653,7 +653,7 @@
                 <iframe
                     class="h-full w-full"
                     :src="youtubeId ? `https://www.youtube.com/embed/${youtubeId}?autoplay=1` : ''"
-                    title="YouTube video"
+                    title="{{ __('YouTube video') }}"
                     frameborder="0"
                     allow="autoplay; encrypted-media"
                     allowfullscreen

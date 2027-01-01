@@ -149,7 +149,7 @@
                     :class="$store.socialMediaPostsViewMode.socialMediaPostsViewMode === 'list' && 'active'"
                     x-init
                     @click="$store.socialMediaPostsViewMode.change('list')"
-                    title="List view"
+                    title="{{ __('List view') }}"
                 >
                     <x-tabler-list
                         class="size-5"
@@ -161,7 +161,7 @@
                     :class="$store.socialMediaPostsViewMode.socialMediaPostsViewMode === 'grid' && 'active'"
                     x-init
                     @click="$store.socialMediaPostsViewMode.change('grid')"
-                    title="Grid view"
+                    title="{{ __('Grid view') }}"
                 >
                     <x-tabler-layout-grid
                         class="size-5"

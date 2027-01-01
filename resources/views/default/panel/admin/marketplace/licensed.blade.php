@@ -118,13 +118,10 @@
 
 
 											<p>
-												Your extension license remains active, but access to new updates <br>
-												and support ended after the initial 6-month period. <span class="underline">Extend your  <br>
-											license period to get the latest features, updates, and dedicated <br>
-											support.</span>
+												{{ __('Your extension license remains active, but access to new updates and support ended after the initial 6-month period.') }} <span class="underline">{{ __('Extend your license period to get the latest features, updates, and dedicated support.') }}</span>
 											</p>
 
-											<p class="mt-4">Alternatively, you can continue using your current extension<br> version, but without access to new features or support. </p>
+											<p class="mt-4">{{ __('Alternatively, you can continue using your current extension version, but without access to new features or support.') }}</p>
 
 											<x-button
 												class="w-full text-2xs font-semibold mt-3"

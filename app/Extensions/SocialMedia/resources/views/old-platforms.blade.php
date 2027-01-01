@@ -44,7 +44,7 @@
 			@endforeach
 		</div>
 
-        <h4 class="mb-4 mt-4">Connected Accounts</h4>
+        <h4 class="mb-4 mt-4">{{ __('Connected Accounts') }}</h4>
 
         <div class="space-y-5">
             @foreach ($platforms as $platform)

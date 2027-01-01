@@ -31,7 +31,7 @@
                 name="search"
                 value=""
                 type="text"
-                placeholder="Search"
+                placeholder="{{ __('Search') }}"
             >
         </div>
     </div>
