@@ -79,7 +79,7 @@
                     @endif
                 </div>
                 <span class="mb-2.5 text-[14px] font-medium leading-4 text-foreground/50">
-                    {{ $post->created_at->format('F j, Y \a\t ga') }}
+                    {{ $post->created_at->locale(app()->getLocale())->translatedFormat('j F Y - g:i a') }}
                 </span>
                 <div class="lqd-social-media-post-status mt-auto text-[12px] leading-tight">
                     <span @class([
@@ -98,7 +98,7 @@
                         @else
                             <x-tabler-circle-dashed class="size-3.5" />
                         @endif
-                        {{ str()->title($post['status']->value) }}
+                        {{ __(str()->title($post['status']->value)) }}
                     </span>
                 </div>
             </div>
