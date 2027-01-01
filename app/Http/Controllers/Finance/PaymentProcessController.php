@@ -30,6 +30,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -716,8 +717,16 @@ class PaymentProcessController extends Controller
         }
     }
 
+    private static function ensureAdmin(): void
+    {
+        // The assign/cancel routes live under the user payment prefix (auth only),
+        // so the admin check must happen here.
+        abort_unless(Auth::user()?->isAdmin(), 403);
+    }
+
     public static function cancelActiveSubscriptionByAdmin($userId): null|RedirectResponse|View
     {
+        self::ensureAdmin();
         $gateway = null;
         $activeSub = getCurrentActiveSubscription($userId);
         if ($activeSub) {
@@ -727,6 +736,23 @@ class PaymentProcessController extends Controller
             if ($activeSubY) {
                 $gateway = 'yokassa';
             }
+        }
+
+        // Admin-granted / free subscriptions have no gateway to cancel through:
+        // close the row directly. Credits already granted are left untouched.
+        if ($activeSub && (in_array($activeSub->paid_with, ['admin', 'freeservice'], true) || $activeSub->stripe_status === 'free_approved')) {
+            $activeSub->update([
+                'stripe_status' => 'cancelled',
+                'auto_renewal'  => 0,
+                'ends_at'       => Carbon::now(),
+            ]);
+            Cache::forget('current_active_subscription_user_' . $userId);
+
+            return back()->with(['message' => __('Subscription cancelled successfully.'), 'type' => 'success']);
+        }
+
+        if (! $activeSub && ! $gateway) {
+            return back()->with(['message' => __('No Active Subscription'), 'type' => 'error']);
         }
 
         try {
@@ -744,77 +770,95 @@ class PaymentProcessController extends Controller
 
     public static function assignPlanByAdmin(Request $request): null|RedirectResponse|View
     {
-        $request->validate([
-            'planID' => 'required',
-            'userID' => 'required',
+        self::ensureAdmin();
+
+        $validated = $request->validate([
+            'planID'          => 'required|integer|exists:plans,id',
+            'userID'          => 'required|integer|exists:users,id',
+            'duration_months' => 'nullable|integer|in:1,3,6,12,24',
+            'status'          => 'nullable|in:free_approved,active',
+            'auto_renewal'    => 'nullable|boolean',
+            'grant_credits'   => 'nullable|boolean',
         ]);
-        $planID = $request->planID;
-        $userID = $request->userID;
 
-        $user = User::find($userID);
-        $plan = Plan::where('id', $planID)->first();
-        $total = $plan->price;
+        $user = User::findOrFail($validated['userID']);
+        $plan = Plan::findOrFail($validated['planID']);
 
-        $gatewayCode = 'freeservice';
-        $tax = 0;
-        $taxRate = 0;
-        $status = 'free_approved';
-        $gateway = Gateways::where('is_active', 1)->first();
-        if ($gateway) {
-            $taxValue = taxToVal($plan->price, $gateway->tax);
-            $total += $taxValue;
-            $gatewayCode = $gateway->code;
-            $tax = $taxValue;
-            $taxRate = $gateway->tax;
-            $status = $gateway->code . '_approved';
+        if ($plan->type !== 'subscription' || ! $plan->active) {
+            return back()->with(['message' => __('The selected plan is not an active subscription plan.'), 'type' => 'error']);
         }
-        $currency = Currency::where('id', $gateway->currency)->first()->code;
-        $settings = Setting::getCache();
+
+        $status = $validated['status'] ?? 'free_approved';
+        $autoRenewal = (bool) ($validated['auto_renewal'] ?? false);
+        $grantCredits = (bool) ($validated['grant_credits'] ?? true);
+
+        $months = $validated['duration_months'] ?? match ($plan->frequency) {
+            FrequencyEnum::YEARLY->value, FrequencyEnum::LIFETIME_YEARLY->value => 12,
+            default => 1,
+        };
+        $endsAt = Carbon::now()->addMonths((int) $months);
 
         try {
-            DB::beginTransaction();
-            // Create the subscription with the customer ID, price ID, and necessary options.
-            $subscription = new Subscriptions;
-            $subscription->user_id = $user->id;
-            $subscription->name = $planID;
-            $subscription->stripe_id = 'FLS-' . strtoupper(Str::random(13));
-            $subscription->stripe_status = $status;
-            $subscription->stripe_price = 'Not Needed';
-            $subscription->quantity = 1;
-            $subscription->trial_ends_at = null;
-            $subscription->ends_at = $plan->frequency === FrequencyEnum::LIFETIME_MONTHLY->value ? Carbon::now()->addMonths(1) : Carbon::now()->addYears(1);
-            $subscription->auto_renewal = 1;
-            $subscription->plan_id = $planID;
-            $subscription->paid_with = $gatewayCode;
-            $subscription->tax_rate = $taxRate;
-            $subscription->tax_value = $tax;
-            $subscription->total_amount = $total;
-            $subscription->save();
+            DB::transaction(function () use ($user, $plan, $status, $autoRenewal, $grantCredits, $endsAt) {
+                // Replace any current active subscription so relationPlan is unambiguous.
+                Subscription::query()
+                    ->where('user_id', $user->id)
+                    ->whereIn('stripe_status', [
+                        'active', 'trialing', 'bank_approved', 'banktransfer_approved', 'bank_renewed',
+                        'free_approved', 'stripe_approved', 'paypal_approved', 'iyzico_approved', 'paystack_approved',
+                    ])
+                    ->update([
+                        'stripe_status' => 'cancelled',
+                        'auto_renewal'  => 0,
+                        'ends_at'       => Carbon::now(),
+                    ]);
 
-            // save the order
-            $order = new UserOrder;
-            $order->order_id = $subscription->stripe_id;
-            $order->plan_id = $planID;
-            $order->user_id = $user->id;
-            $order->payment_type = $gatewayCode;
-            $order->price = $total;
-            $order->affiliate_earnings = ($total * $settings->affiliate_commission_percentage) / 100;
-            $order->status = 'Success';
-            $order->country = $user->country ?? 'Unknown';
-            $order->tax_rate = $taxRate;
-            $order->tax_value = $tax;
-            $order->save();
+                // Same row shape FreeService::subscribeCheckout() creates, marked as an admin grant.
+                $subscription = new Subscriptions;
+                $subscription->user_id = $user->id;
+                $subscription->name = $plan->id;
+                $subscription->stripe_id = 'ADM-' . strtoupper(Str::random(13));
+                $subscription->stripe_status = $status;
+                $subscription->stripe_price = 'Not Needed';
+                $subscription->quantity = 1;
+                $subscription->trial_ends_at = null;
+                $subscription->ends_at = $endsAt;
+                $subscription->auto_renewal = $autoRenewal ? 1 : 0;
+                $subscription->plan_id = $plan->id;
+                $subscription->paid_with = 'admin';
+                $subscription->tax_rate = 0;
+                $subscription->tax_value = 0;
+                $subscription->coupon = null;
+                $subscription->total_amount = 0;
+                $subscription->save();
 
-            self::creditIncreaseSubscribePlan($user, $plan);
-            CreateActivity::for($user, __('Subscribed to'), $plan->name . ' ' . __('Plan'), null);
-            DB::commit();
+                $order = new UserOrder;
+                $order->order_id = $subscription->stripe_id;
+                $order->plan_id = $plan->id;
+                $order->user_id = $user->id;
+                $order->type = 'subscription';
+                $order->payment_type = 'admin';
+                $order->price = 0;
+                $order->affiliate_earnings = 0;
+                $order->status = 'Approved';
+                $order->country = $user->country ?? 'Unknown';
+                $order->tax_rate = 0;
+                $order->tax_value = 0;
+                $order->save();
+
+                if ($grantCredits) {
+                    self::creditIncreaseSubscribePlan($user, $plan);
+                }
+                CreateActivity::for($user, __('Subscribed to'), $plan->name . ' ' . __('Plan'), null);
+            });
+
+            Cache::forget('current_active_subscription_user_' . $user->id);
 
             return back()->with([
                 'message' => __('The plan has been successfully assigned to the user.'), 'type' => 'success',
             ]);
         } catch (Exception $ex) {
-            DB::rollBack();
-            Log::error($gatewayCode . '-> assignPlan(): ' . $ex->getMessage());
+            Log::error('admin-> assignPlan(): ' . $ex->getMessage());
 
             return back()->with(['message' => Str::before($ex->getMessage(), ':'), 'type' => 'error']);
         }
@@ -822,9 +866,10 @@ class PaymentProcessController extends Controller
 
     public static function assignTokenByAdmin(Request $request): null|RedirectResponse|View
     {
+        self::ensureAdmin();
         $request->validate([
-            'token'  => 'required',
-            'userID' => 'required',
+            'token'  => 'required|integer|exists:plans,id',
+            'userID' => 'required|integer|exists:users,id',
         ]);
         $planID = $request->token;
         $userID = $request->userID;

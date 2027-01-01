@@ -94,6 +94,21 @@
                 </x-forms.input>
             </div>
 
+            <div class="flex items-center justify-between gap-4">
+                <div>
+                    <p class="text-sm text-foreground/60">{{ __('Current Subscription') }}</p>
+                    <p class="font-semibold">
+                        {{ $user->relationPlan?->name ? __($user->relationPlan->name) . ' ' . __('Plan') : __('No Active Subscription') }}
+                    </p>
+                </div>
+                <a
+                    class="btn btn-primary"
+                    href="{{ route('dashboard.admin.users.finance', $user->id) }}"
+                >
+                    {{ __('Manage subscription and finance') }}
+                </a>
+            </div>
+
             <div x-data="{ showContent: false }">
                 <x-button
                     class="flex w-full items-center justify-between gap-7 py-3 text-2xs"

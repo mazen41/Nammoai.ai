@@ -100,6 +100,14 @@
                     readonly
                     value="{{ $plan->name ?? __('No Active Subscription') }} {{ __('Plan') }}"
                 >
+                @if ($sub)
+                    <p class="mt-2 text-sm text-foreground/60">
+                        {{ __('Subscription Status') }}: {{ $sub->stripe_status }}
+                        @if ($sub->ends_at)
+                            &middot; {{ __('Ends at') }}: {{ $sub->ends_at }}
+                        @endif
+                    </p>
+                @endif
                 <div
                     class="absolute right-3 top-[8px] cursor-pointer rounded-full border p-1"
                     data-bs-toggle="modal"
@@ -396,14 +404,84 @@
                         <select
                             class="form-select input_type"
                             name="planID"
+                            required
                         >
                             <option value=""></option>
                             @foreach (getSubsPlans() ?? [] as $plan)
                                 <option value="{{ $plan->id }}">
-                                    <b>{{ __($plan->name) . ' ' . __('Plan') }}</b>
+                                    {{ __($plan->name) . ' ' . __('Plan') }} ({{ __($plan->frequency) }} &middot; {{ $plan->price }} {{ $plan->currency }})
                                 </option>
                             @endforeach
                         </select>
+
+                        <label class="form-label mt-3">
+                            {{ __('Subscription Duration') }}
+                        </label>
+                        <select
+                            class="form-select"
+                            name="duration_months"
+                        >
+                            <option value="">{{ __('According to plan period') }}</option>
+                            <option value="1">{{ __('1 month') }}</option>
+                            <option value="3">{{ __('3 months') }}</option>
+                            <option value="6">{{ __('6 months') }}</option>
+                            <option value="12">{{ __('12 months') }}</option>
+                            <option value="24">{{ __('24 months') }}</option>
+                        </select>
+
+                        <label class="form-label mt-3">
+                            {{ __('Subscription Status') }}
+                        </label>
+                        <select
+                            class="form-select"
+                            name="status"
+                        >
+                            <option value="free_approved">{{ __('Free approved') }}</option>
+                            <option value="active">{{ __('Active') }}</option>
+                        </select>
+
+                        <div class="form-check mt-3">
+                            <input
+                                type="hidden"
+                                name="auto_renewal"
+                                value="0"
+                            >
+                            <input
+                                class="form-check-input"
+                                id="assign_auto_renewal"
+                                type="checkbox"
+                                name="auto_renewal"
+                                value="1"
+                            >
+                            <label
+                                class="form-check-label"
+                                for="assign_auto_renewal"
+                            >
+                                {{ __('Auto renew') }}
+                            </label>
+                        </div>
+
+                        <div class="form-check mt-2">
+                            <input
+                                type="hidden"
+                                name="grant_credits"
+                                value="0"
+                            >
+                            <input
+                                class="form-check-input"
+                                id="assign_grant_credits"
+                                type="checkbox"
+                                name="grant_credits"
+                                value="1"
+                                checked
+                            >
+                            <label
+                                class="form-check-label"
+                                for="assign_grant_credits"
+                            >
+                                {{ __('Grant plan credits') }}
+                            </label>
+                        </div>
 
                         <div
                             id="cron-alert"
@@ -411,7 +489,7 @@
                         >
                             <x-alert class="mt-2">
                                 <p>
-                                    {{ __('Please note: Only Free and Lifetime plans are currently available.') }}
+                                    {{ __('Assigning a plan replaces the user\'s current active subscription. No payment is charged.') }}
                                 </p>
                             </x-alert>
                         </div>

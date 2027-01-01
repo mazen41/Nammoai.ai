@@ -111,16 +111,14 @@ function getTokenPlans()
 }
 function getSubsPlans()
 {
+    // Admin assignment must offer every active subscription plan (paid monthly/yearly
+    // included), not only free/lifetime ones. Token packs stay in getTokenPlans().
     return Plan::getCache(
         static fn () => Plan::query()->where('type', TypeEnum::SUBSCRIPTION->value)
             ->where('active', 1)
-            ->where(function ($query) {
-                $query->where('price', 0)
-                    ->orWhere('frequency', FrequencyEnum::LIFETIME_MONTHLY)
-                    ->orWhere('frequency', FrequencyEnum::LIFETIME_YEARLY);
-            })
+            ->orderBy('price')
             ->get(),
-        '_subs_plans'
+        '_subs_plans_admin_all'
     );
 }
 
