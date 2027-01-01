@@ -139,6 +139,7 @@ class SocialMediaAgentServiceProvider extends ServiceProvider implements Extensi
                         Route::get('analytics', [SocialMediaAgentController::class, 'analytics'])->name('analytics');
                         Route::get('accounts', [SocialMediaAgentController::class, 'accounts'])->name('accounts');
                         Route::post('', [SocialMediaAgentController::class, 'store'])->name('store');
+                        Route::get('{agent}', [SocialMediaAgentController::class, 'posts'])->name('show');
                         Route::get('{agent}/edit', [SocialMediaAgentController::class, 'edit'])->name('edit');
                         Route::put('{agent}', [SocialMediaAgentController::class, 'update'])->name('update');
                         Route::delete('{agent}', [SocialMediaAgentController::class, 'destroy'])->name('destroy');

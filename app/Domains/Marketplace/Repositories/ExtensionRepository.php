@@ -3,6 +3,7 @@
 namespace App\Domains\Marketplace\Repositories;
 
 use App\Domains\Marketplace\Repositories\Contracts\ExtensionRepositoryInterface;
+use Illuminate\Support\Facades\Log;
 use App\Helpers\Classes\Helper;
 use App\Models\Extension;
 use App\Models\SettingTwo;
@@ -103,7 +104,42 @@ class ExtensionRepository implements ExtensionRepositoryInterface
             return $this->mergedInstalled($data);
         }
 
-        return [];
+        Log::warning('Marketplace extension-support API failed', [
+            'status'      => $response->status(),
+            'app_version' => $appVersion,
+            'body'        => mb_substr((string) $response->body(), 0, 500),
+        ]);
+
+        return $this->installedExtensionsFallback();
+    }
+
+    /**
+     * When the vendor API is unreachable/rejecting, list what is actually
+     * installed locally (extension.json files) instead of a blank page.
+     */
+    public function installedExtensionsFallback(): array
+    {
+        $items = [];
+
+        foreach (glob(app_path('Extensions/*/extension.json')) ?: [] as $file) {
+            $meta = json_decode((string) file_get_contents($file), true);
+
+            if (! is_array($meta)) {
+                continue;
+            }
+
+            $slug = basename(dirname($file));
+
+            $items[] = [
+                'slug'      => $slug,
+                'name'      => $meta['name'] ?? $slug,
+                'version'   => $meta['version'] ?? null,
+                'installed' => true,
+                'licensed'  => true,
+            ];
+        }
+
+        return $items;
     }
 
     public function extensions(): array
