@@ -4513,5 +4513,21 @@
     "Choose which Facebook Page to connect.": "اختر صفحة فيسبوك التي تريد ربطها.",
     "Connect this Page": "ربط هذه الصفحة",
     "Followers": "المتابعون",
-    "If you want to use premium service, update your plan.": "إذا كنت تريد استخدام الخدمة المميزة، قم بترقية خطتك."
+    "If you want to use premium service, update your plan.": "إذا كنت تريد استخدام الخدمة المميزة، قم بترقية خطتك.",
+    "Subscription Duration": "مدة الاشتراك",
+    "According to plan period": "حسب فترة الخطة",
+    "1 month": "شهر واحد",
+    "3 months": "3 شهور",
+    "6 months": "6 شهور",
+    "12 months": "12 شهر",
+    "24 months": "24 شهر",
+    "Subscription Status": "حالة الاشتراك",
+    "Free approved": "معتمد مجانًا",
+    "Auto renew": "التجديد التلقائي",
+    "Grant plan credits": "منح رصيد الخطة",
+    "Assigning a plan replaces the user's current active subscription. No payment is charged.": "تعيين خطة يستبدل اشتراك المستخدم النشط الحالي. لن يتم خصم أي مبلغ.",
+    "Ends at": "ينتهي في",
+    "The selected plan is not an active subscription plan.": "الخطة المختارة ليست خطة اشتراك نشطة.",
+    "Subscription cancelled successfully.": "تم إلغاء الاشتراك بنجاح.",
+    "Manage subscription and finance": "إدارة الاشتراك والمالية"
 }
