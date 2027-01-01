@@ -59,6 +59,10 @@ class MenuService
 
         Cache::forget(self::MENU_KEY);
         Cache::forget(self::MENU_KEY . '_active');
+        foreach (['en', 'ar'] as $locale) {
+            Cache::forget(self::MENU_KEY . '_' . $locale);
+            Cache::forget(self::MENU_KEY . '_active_' . $locale);
+        }
         Cache::forget('navbar_cache_registry');
 
         return $this->generate(false);
@@ -94,7 +98,7 @@ class MenuService
 
     public function generate(bool $active = true): array
     {
-        $data = Cache::rememberForever(self::MENU_KEY . ($active ? '_active' : ''), function () use ($active) {
+        $data = Cache::rememberForever(self::MENU_KEY . ($active ? '_active' : '') . '_' . Localization::getLocale(), function () use ($active) {
             $items = Menu::query()
                 ->with('children')
                 ->withCount('children')
@@ -764,7 +768,7 @@ class MenuService
                 'parent_key'       => null,
                 'key'              => 'marketing_bot_settings',
                 'route'            => 'dashboard.user.marketing-bot.settings.index',
-                'label'            => 'Marketing Bot Settings',
+                'label'            => __('Marketing Bot Settings'),
                 'icon'             => 'tabler-settings-code',
                 'svg'              => null,
                 'order'            => 4,
@@ -829,7 +833,7 @@ class MenuService
                 'parent_key'       => 'marketing_bot_campaigns',
                 'key'              => 'marketing_bot_campaigns_whatsapp',
                 'route'            => 'dashboard.user.marketing-bot.whatsapp-campaign.index',
-                'label'            => 'Whatsapp',
+                'label'            => __('WhatsApp Campaigns'),
                 'icon'             => null,
                 'svg'              => null,
                 'order'            => 4,
@@ -845,7 +849,7 @@ class MenuService
                 'parent_key'       => 'marketing_bot_campaigns',
                 'key'              => 'marketing_bot_campaigns_telegram',
                 'route'            => 'dashboard.user.marketing-bot.telegram-campaign.index',
-                'label'            => 'Telegram',
+                'label'            => __('Telegram Campaigns'),
                 'icon'             => null,
                 'svg'              => null,
                 'order'            => 4,
@@ -861,7 +865,7 @@ class MenuService
                 'parent_key'       => null,
                 'key'              => 'marketing_bot_telegram',
                 'route'            => 'dashboard.user.marketing-bot.telegram-group.index',
-                'label'            => 'Telegram',
+                'label'            => __('Telegram Contacts'),
                 'icon'             => 'tabler-brand-telegram',
                 'svg'              => null,
                 'order'            => 4,
@@ -911,7 +915,7 @@ class MenuService
                 'parent_key'       => null,
                 'key'              => 'marketing_bot_whatsapp',
                 'route'            => 'dashboard.user.marketing-bot.contact.index',
-                'label'            => 'Whatsapp',
+                'label'            => __('WhatsApp Contacts'),
                 'icon'             => 'tabler-brand-whatsapp',
                 'svg'              => null,
                 'order'            => 4,
@@ -1466,7 +1470,7 @@ class MenuService
                 'parent_key'       => null,
                 'key'              => 'ext_social_media_dropdown',
                 'route'            => 'dashboard.user.social-media.index',
-                'label'            => 'AI Social Media',
+                'label'            => __('AI Social Media'),
                 'data-name'        => Introduction::SOCIAL_MEDIA,
                 'icon'             => 'tabler-thumb-up',
                 'svg'              => null,
@@ -1502,7 +1506,7 @@ class MenuService
                 'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_campaign',
                 'route'            => 'dashboard.user.social-media.campaign.index',
-                'label'            => 'Campaigns',
+                'label'            => __('Campaigns'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1520,7 +1524,7 @@ class MenuService
                 'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_platform',
                 'route'            => 'dashboard.user.social-media.platforms',
-                'label'            => 'Platforms',
+                'label'            => __('Platforms'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1539,7 +1543,7 @@ class MenuService
                 'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_post',
                 'route'            => 'dashboard.user.social-media.post.index',
-                'label'            => 'Social Media Posts',
+                'label'            => __('Social Media Posts'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1575,7 +1579,7 @@ class MenuService
                 'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_automation',
                 'route'            => 'dashboard.user.social-media.automation.index',
-                'label'            => 'Automation',
+                'label'            => __('Automation'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1606,7 +1610,7 @@ class MenuService
                 'active_condition' => [
                     'dashboard.user.social-media.agent.*',
                 ],
-                'show_condition'   => Route::has('dashboard.user.social-media.agent.index') && MarketplaceHelper::isRegistered('social-media-agent'),
+                'show_condition'   => false, // Merged under AI Social Media to avoid duplicate social systems
             ],
             'ext_social_media_agent_dashboard' => [
                 'parent_key'       => 'ext_social_media_agent_dropdown',
@@ -1624,13 +1628,13 @@ class MenuService
                 'active_condition' => [
                     'dashboard.user.social-media.agent.index',
                 ],
-                'show_condition'   => Route::has('dashboard.user.social-media.agent.index'),
+                'show_condition'   => false, // Duplicate of AI Social Media entry
             ],
             'ext_social_media_agent_agents' => [
-                'parent_key'       => 'ext_social_media_agent_dropdown',
+                'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_agent_agents',
                 'route'            => 'dashboard.user.social-media.agent.agents',
-                'label'            => 'Agents',
+                'label'            => __('Social Agents'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1645,10 +1649,10 @@ class MenuService
                 'show_condition'   => Route::has('dashboard.user.social-media.agent.agents'),
             ],
             'ext_social_media_agent_agents_archived_posts' => [
-                'parent_key'       => 'ext_social_media_agent_dropdown',
+                'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_agent_agents_archived_posts',
                 'route'            => 'dashboard.user.social-media.agent.posts',
-                'label'            => 'Archived Posts',
+                'label'            => __('Agent History'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1678,13 +1682,13 @@ class MenuService
                 'active_condition' => [
                     'dashboard.user.social-media.agent.calendar',
                 ],
-                'show_condition'   => Route::has('dashboard.user.social-media.agent.calendar'),
+                'show_condition'   => false, // Duplicate of AI Social Media entry
             ],
             'ext_social_media_agent_analytics' => [
-                'parent_key'       => 'ext_social_media_agent_dropdown',
+                'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_agent_analytics',
                 'route'            => 'dashboard.user.social-media.agent.analytics',
-                'label'            => 'Analytics',
+                'label'            => __('Social Analytics'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -1714,13 +1718,13 @@ class MenuService
                 'active_condition' => [
                     'dashboard.user.social-media.agent.accounts',
                 ],
-                'show_condition'   => Route::has('dashboard.user.social-media.agent.accounts'),
+                'show_condition'   => false, // Duplicate of AI Social Media entry
             ],
             'ext_social_media_agent_chat' => [
-                'parent_key'       => 'ext_social_media_agent_dropdown',
+                'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_agent_chat',
                 'route'            => 'dashboard.user.social-media.agent.chat.index',
-                'label'            => 'Chat',
+                'label'            => __('Agent Chat'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
@@ -2889,7 +2893,7 @@ class MenuService
                 'parent_key'       => null,
                 'key'              => 'admin_salla',
                 'route'            => 'dashboard.user.salla.index',
-                'label'            => 'Salla',
+                'label'            => __('Salla Store'),
                 'data-name'        => null,
                 'icon'             => 'tabler-shopping-bag',
                 'svg'              => null,
@@ -5076,7 +5080,7 @@ class MenuService
                 'active_condition' => [
                     'dashboard.admin.social-media.agent.chat.settings',
                 ],
-                'show_condition' => Route::has('dashboard.admin.social-media.agent.chat.settings'),
+                'show_condition' => false, // Duplicate of Chat Settings entry
             ],
             'content_manager_extension' => [
                 'parent_key'       => 'settings',
@@ -5540,7 +5544,7 @@ class MenuService
                 'parent_key'       => 'settings',
                 'key'              => 'marketing_bot_admin_settings',
                 'route'            => 'dashboard.admin.marketing-bot.settings.index',
-                'label'            => 'Marketing Bot Settings',
+                'label'            => __('Marketing Bot Admin Settings'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
