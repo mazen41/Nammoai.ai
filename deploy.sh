@@ -42,6 +42,14 @@ php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
+# Artisan/composer above may run as root; PHP-FPM runs as the site user and
+# must be able to rewrite compiled views/caches/logs, otherwise pages 500
+# with file_put_contents Permission denied.
+if [ "0" = "0" ] && id nammoai-magicai >/dev/null 2>&1; then
+    chown -R nammoai-magicai:nammoai-magicai storage bootstrap/cache
+    chmod -R ug+rwX storage bootstrap/cache
+fi
+
 # Restart queue worker if the unit is installed (see docs/queue-worker.md)
 if systemctl list-unit-files ai-nammoai-queue.service >/dev/null 2>&1; then
     systemctl restart ai-nammoai-queue || true
