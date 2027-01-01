@@ -8,49 +8,47 @@ echo "🚀 Starting deployment script..."
 # Navigate to project directory
 cd /home/nammoai-magicai/htdocs/magicai.nammoai.com
 
-# Fix storage permissions
+# Fix storage permissions: setgid + default ACLs so files created by
+# root deploys/tests stay rewritable by PHP-FPM (site user).
 echo "📁 Fixing storage permissions..."
-mkdir -p storage/framework/cache/data
-mkdir -p storage/framework/views
-mkdir -p storage/framework/sessions
-mkdir -p storage/logs
-chmod -R 775 storage
-chmod -R 775 bootstrap/cache
+bash scripts/fix-storage-permissions.sh
 
 # Autoload must be regenerated when extensions are added/removed:
 # MarketplaceServiceProvider registers a provider only if its class exists.
 echo "🧩 Regenerating autoload..."
-composer dump-autoload --no-interaction
+if [ "$(id -u)" = "0" ] && id nammoai-magicai >/dev/null 2>&1; then
+    sudo -H -u nammoai-magicai composer dump-autoload --no-interaction
+else
+    composer dump-autoload --no-interaction
+fi
 
 # Run migrations before rebuilding caches
 echo "🗄️ Running migrations..."
-php artisan migrate --force
+bash scripts/artisan-as-site.sh migrate --force
 
 # Clear all caches
 echo "🧹 Clearing caches..."
-php artisan cache:clear
-php artisan config:clear
-php artisan view:clear
-php artisan route:clear
+bash scripts/artisan-as-site.sh cache:clear
+bash scripts/artisan-as-site.sh config:clear
+bash scripts/artisan-as-site.sh view:clear
+bash scripts/artisan-as-site.sh route:clear
 
 # Regenerate DB-backed menu (dedupe/labels) and clear menu caches
-php artisan tinker --execute="app(App\\Services\\Common\\MenuService::class)->regenerate();"
+bash scripts/artisan-as-site.sh tinker --execute="app(App\\Services\\Common\\MenuService::class)->regenerate();"
 
 # Rebuild cache for better performance
 echo "⚡ Optimizing application..."
 # No config:cache: booting mutates view.paths (Theme::set) and caching bakes the
 # mutated paths in, breaking theme scan/asset fallback on later requests.
-php artisan config:clear
-php artisan route:cache
-php artisan view:cache
+bash scripts/artisan-as-site.sh config:clear
+bash scripts/artisan-as-site.sh route:cache
+bash scripts/artisan-as-site.sh view:cache
 
-# Artisan/composer above may run as root; PHP-FPM runs as the site user and
-# must be able to rewrite compiled views/caches/logs, otherwise pages 500
-# with file_put_contents Permission denied.
-if [ "0" = "0" ] && id nammoai-magicai >/dev/null 2>&1; then
-    chown -R nammoai-magicai:nammoai-magicai storage bootstrap/cache
-    chmod -R ug+rwX storage bootstrap/cache
-fi
+# Final ownership/ACL pass: PHP-FPM (site user) must be able to rewrite
+# compiled views/caches/logs, otherwise pages 500 with
+# file_put_contents Permission denied. Artisan above already ran as the
+# site user; this also repairs anything created as root outside deploy.
+bash scripts/fix-storage-permissions.sh
 
 # Restart queue worker if the unit is installed (see docs/queue-worker.md)
 if systemctl list-unit-files ai-nammoai-queue.service >/dev/null 2>&1; then
