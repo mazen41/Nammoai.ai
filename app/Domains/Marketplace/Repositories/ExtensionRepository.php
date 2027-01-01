@@ -60,7 +60,7 @@ class ExtensionRepository implements ExtensionRepositoryInterface
     public function licensed(array $data): array
     {
         return collect($data)->filter(function ($extension) {
-            return $extension['licensed'] && ! Str::contains($extension['slug'], ['only-show']);
+            return ($extension['licensed'] ?? false) && ! Str::contains($extension['slug'] ?? '', ['only-show']);
         })->toArray();
     }
 
@@ -120,6 +120,9 @@ class ExtensionRepository implements ExtensionRepositoryInterface
     public function installedExtensionsFallback(): array
     {
         $items = [];
+        $icon = 'data:image/svg+xml;utf8,' . rawurlencode(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="53" height="53"><rect width="53" height="53" rx="12" fill="#e5e7eb"/><text x="50%" y="58%" font-size="22" text-anchor="middle" fill="#6b7280">+</text></svg>'
+        );
 
         foreach (glob(app_path('Extensions/*/extension.json')) ?: [] as $file) {
             $meta = json_decode((string) file_get_contents($file), true);
@@ -128,16 +131,43 @@ class ExtensionRepository implements ExtensionRepositoryInterface
                 continue;
             }
 
-            $slug = basename(dirname($file));
+            $folder = basename(dirname($file));
+            $version = $meta['version'] ?? null;
 
+            // Full shape the marketplace index/licensed blades access
+            // unconditionally (price, badge, icon, type, review, ...).
+            // A partial item here 500s both pages on undefined keys.
             $items[] = [
-                'slug'      => $slug,
-                'name'      => $meta['name'] ?? $slug,
-                'version'   => $meta['version'] ?? null,
-                'installed' => true,
-                'licensed'  => true,
+                'id'                      => 900000 + count($items),
+                'slug'                    => $folder,
+                'extension_folder'        => $folder,
+                'name'                    => $meta['name'] ?? $folder,
+                'description'             => $meta['description'] ?? '',
+                'version'                 => $version,
+                'db_version'              => $version,
+                'price'                   => 0,
+                'badge'                   => '',
+                'icon'                    => $icon,
+                'youtube'                 => null,
+                'type'                    => 'single',
+                'is_theme'                => false,
+                'is_featured'             => false,
+                'review'                  => 0,
+                'categories'              => [],
+                'only_show'               => false,
+                'only_premium'            => false,
+                'is_buy'                  => false,
+                'check_subscription'      => false,
+                'bundle_discount_percent' => 0,
+                'installed'               => true,
+                'licensed'                => true,
+                'upgradable'              => false,
+                'support'                 => ['support' => true],
+                'routes'                  => ['paymentSupport' => '#'],
             ];
         }
+
+        usort($items, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
 
         return $items;
     }
