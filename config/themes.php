@@ -11,7 +11,9 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'themes_path' => null, // eg: base_path('resources/themes')
+    # Explicit: igaster derives this from view.paths[0], which Theme::set() mutates;
+    # after config:cache the scan then finds no themes and front-theme assets break (login JS empty).
+    'themes_path' => resource_path('views'),
 
     /*
     |--------------------------------------------------------------------------

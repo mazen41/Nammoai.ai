@@ -38,7 +38,9 @@ php artisan tinker --execute="app(App\\Services\\Common\\MenuService::class)->re
 
 # Rebuild cache for better performance
 echo "⚡ Optimizing application..."
-php artisan config:cache
+# No config:cache: booting mutates view.paths (Theme::set) and caching bakes the
+# mutated paths in, breaking theme scan/asset fallback on later requests.
+php artisan config:clear
 php artisan route:cache
 php artisan view:cache
 

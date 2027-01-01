@@ -252,7 +252,17 @@ if (! function_exists('custom_theme_url')) {
             return $url;
         }
         if (strpos($url, 'assets') !== false) {
-            return theme_url($url);
+            $themeUrl = theme_url($url);
+            if (! empty($themeUrl)) {
+                return $themeUrl;
+            }
+            // Front themes only override some assets; fall back to the default
+            // theme so core JS/CSS (e.g. login_register.js) never renders empty.
+            $fallback = '/themes/default/' . ltrim($url, '/');
+            if (file_exists(public_path($fallback))) {
+                return $fallback;
+            }
+            return $themeUrl;
         }
         if ($slash) {
             return '/' . ltrim($url, '/');
