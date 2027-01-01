@@ -75,7 +75,7 @@
             @lang('Create and configure a chatbot that interacts with your users.')
         </p>
         <x-button
-            @click.prevent="setActiveChatbot('new_chatbot', 1, true);"
+            @click.prevent="openNewChatbot();"
             variant="ghost-shadow"
             href="#"
         >

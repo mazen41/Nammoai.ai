@@ -244,6 +244,36 @@
                         });
                         // ────────────────────────────────────────────────────────────
                     },
+                    openNewChatbot() {
+                        // Always start from a fresh blank form: replace any
+                        // previously mutated new_chatbot placeholder so an
+                        // existing bot's values can never leak into Add.
+                        const idx = this.chatbots.data.findIndex(c => c.id === 'new_chatbot');
+                        const blank = {
+                            ...JSON.parse(JSON.stringify(this.defaultFormInputs)),
+                            id: 'new_chatbot',
+                            title: '',
+                            instructions: '',
+                            suggested_prompts: [],
+                            suggested_prompts_enabled: false,
+                            human_agent_conditions: [],
+                            booking_assistant_conditions: [],
+                            trusted_domains: [],
+                            connected_account_ids: [],
+                        };
+                        if (idx === -1) {
+                            this.chatbots.data.unshift(blank);
+                        } else {
+                            this.chatbots.data.splice(idx, 1, blank);
+                        }
+                        this.ensureSuggestedPromptsState(blank);
+                        this.hydrateChatbotReviewPayload(blank);
+                        this.channelSelectedIds = [];
+                        if (this.externalChatbotTraining) {
+                            this.externalChatbotTraining.embeddings = [];
+                        }
+                        this.setActiveChatbot('new_chatbot', 1, true);
+                    },
                     createNewChatObj() {
                         this.chatbots.data.unshift({
                             ...this.defaultFormInputs,
