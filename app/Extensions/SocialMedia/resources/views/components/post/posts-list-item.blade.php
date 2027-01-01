@@ -130,10 +130,15 @@
     </span>
 
     <p class="lqd-posts-item-date sort-date m-0 group-[&[data-view-mode=list]]:font-normal">
-        {{ date('M j Y', strtotime($post->scheduled_at)) }}
-        <span class="opacity-50 group-[&[data-view-mode=grid]]:hidden">
-            , {{ date('H:i', strtotime($post->scheduled_at)) }}
-        </span>
+        @php $postDate = $post->scheduled_at ?? $post->published_at ?? $post->created_at; @endphp
+        @if ($postDate)
+            {{ \Carbon\Carbon::parse($postDate)->translatedFormat('M j Y') }}
+            <span class="opacity-50 group-[&[data-view-mode=grid]]:hidden">
+                , {{ \Carbon\Carbon::parse($postDate)->format('H:i') }}
+            </span>
+        @else
+            —
+        @endif
     </p>
 
     <p
@@ -142,7 +147,7 @@
             {{ __('Type') }}
         </span>
 
-        {{ optional($post->post_type)->value ? Str::headline($post->post_type?->value) : __('Post') }}
+        {{ optional($post->post_type)->value ? __(Str::headline($post->post_type?->value)) : __('Post') }}
     </p>
 
     <p class="lqd-posts-item-likes sort-likes m-0 group-[&[data-view-mode=grid]]:hidden group-[&[data-view-mode=list]]:font-normal">

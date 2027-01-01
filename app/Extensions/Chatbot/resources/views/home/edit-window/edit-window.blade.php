@@ -24,11 +24,14 @@
                     </span>
 
                     <span class="text-heading-foreground/50">
-                        @lang('Editing'):
-                        <span
-                            class="text-heading-foreground"
-                            x-text="activeChatbot.title"
-                        ></span>
+                        <span x-show="activeChatbot.id === 'new_chatbot'">@lang('Add New Chatbot')</span>
+                        <span x-show="activeChatbot.id !== 'new_chatbot'">
+                            @lang('Editing'):
+                            <span
+                                class="text-heading-foreground"
+                                x-text="activeChatbot.title"
+                            ></span>
+                        </span>
                     </span>
                 </div>
 

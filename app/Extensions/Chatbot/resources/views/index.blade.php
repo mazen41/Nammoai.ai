@@ -47,7 +47,7 @@
 
     <x-button
         href="#"
-        @click.prevent="$store.externalChatbotEditor.setActiveChatbot('new_chatbot', 1, true);"
+        @click.prevent="$store.externalChatbotEditor.openNewChatbot();"
         x-data="{}"
     >
         <x-tabler-plus class="size-4" />
@@ -116,7 +116,7 @@
                     defaultFormInputs: {
                         id: '',
                         interaction_type: 'automatic_response',
-                        title: '{{ $setting->site_name . __('Bots') }}',
+                        title: '',
                         bubble_message: '{{ __('Hey there, How can I help you?') }}',
                         welcome_message: '{{ __('Hi, how can I help you?') }}',
                         connect_message: '{{ __('I’ve forwarded your request to a human agent. An agent will connect with you as soon as possible.') }}',
@@ -276,8 +276,10 @@
                     },
                     createNewChatObj() {
                         this.chatbots.data.unshift({
-                            ...this.defaultFormInputs,
+                            ...JSON.parse(JSON.stringify(this.defaultFormInputs)),
                             id: 'new_chatbot',
+                            title: '',
+                            instructions: '',
                             suggested_prompts: [],
                             suggested_prompts_enabled: false,
                             human_agent_conditions: [],

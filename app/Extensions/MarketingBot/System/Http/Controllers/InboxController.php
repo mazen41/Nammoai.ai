@@ -191,7 +191,7 @@ class InboxController extends Controller
         } catch (Throwable $th) {
             return response()->json([
                 'status'       => 'error',
-                'message'      => 'Something went wrong',
+                'message'      => __('Something went wrong.'),
                 'errorMessage' => $th->getMessage(),
             ]);
         }

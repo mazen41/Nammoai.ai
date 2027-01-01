@@ -198,7 +198,7 @@
 
     @if (session()->has('message'))
         <script>
-            toastr.{{ session('type') }}('{{ session('message') }}');
+            toastr.{{ session('type') }}(@json(__(session('message'))));
         </script>
     @endif
 

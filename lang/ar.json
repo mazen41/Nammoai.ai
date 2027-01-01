@@ -4322,7 +4322,7 @@
     "Some actions could not be loaded": "تعذّر تحميل بعض الإجراءات",
     "Something went wrong! Please check if you configured Elevenlabs API Key correctly and credits.": "حدث خطأ ما! يرجى التحقق مما إذا كنت قد أعددت مفتاح API الخاص بـ ElevenLabs بشكل صحيح ومن الرصيد.",
     "Something went wrong.": "حدث خطأ ما.",
-    "Something went wrong. Please try again later.": "حدث خطأ ما. يرجى المحاولة لاحقًا.",
+    "Something went wrong. Please try again later.": "حدث خطأ ما. يرجى المحاولة مرة أخرى لاحقًا.",
     "Something went wrong. Please try again.": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
     "Sorry, I could not process your request at the moment. Please try again later.": "عذرًا، تعذّر عليّ معالجة طلبك في الوقت الحالي. يرجى المحاولة لاحقًا.",
     "Special Offer!": "عرض خاص!",
@@ -4580,5 +4580,13 @@
     "1D": "يوم",
     "1W": "أسبوع",
     "1M": "شهر",
-    "1Y": "سنة"
+    "1Y": "سنة",
+    "Something went wrong": "حدث خطأ ما",
+    "Something went wrong!": "حدث خطأ ما!",
+    "Plan Credits": "رصيد الخطة",
+    "AI Chatbot": "روبوت محادثة بالذكاء الاصطناعي",
+    "Social Media Management": "إدارة وسائل التواصل الاجتماعي",
+    "WhatsApp and Messenger Bot": "روبوت واتساب وماسنجر",
+    "Arabic and English Support": "دعم العربية والإنجليزية",
+    "AI Content Generation": "إنشاء المحتوى بالذكاء الاصطناعي"
 }
