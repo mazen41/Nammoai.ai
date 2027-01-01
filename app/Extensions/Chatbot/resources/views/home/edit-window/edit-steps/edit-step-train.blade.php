@@ -154,8 +154,8 @@
 
                         if (!res.ok) {
                             this.fetching = false;
-                            const errorData = await res.json();
-                            toastr.error(errorData.message || '{{ __('Failed to train embeddings') }}');
+                            const errorData = await res.json().catch(() => ({}));
+                            toastr.error(errorData.message && errorData.message !== 'Server Error' ? errorData.message : '{{ __('Training failed. Please check the AI provider key in settings and try again.') }}');
                             return;
                         }
 

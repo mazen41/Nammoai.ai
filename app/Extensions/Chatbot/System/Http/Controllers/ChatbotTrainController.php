@@ -63,7 +63,7 @@ class ChatbotTrainController extends Controller
         $chatbot->embeddings()->whereIn('id', $request->validated('data'))->delete();
 
         return response()->json([
-            'message' => 'Embedding deleted successfully',
+            'message' => __('Embedding deleted successfully'),
             'status'  => 200,
         ]);
     }
@@ -73,7 +73,7 @@ class ChatbotTrainController extends Controller
         if (Helper::appIsDemo()) {
             return response()->json([
                 'type'    => 'error',
-                'message' => 'This feature is disabled in Demo version.',
+                'message' => __('This feature is disabled in Demo version.'),
             ], 403);
         }
 
@@ -100,16 +100,29 @@ class ChatbotTrainController extends Controller
             $aiEmbeddingModel = EntityEnum::TEXT_EMBEDDING_3_SMALL;
         }
 
-        foreach ($embeddings as $embedding) {
-            $embeddingJson = app(EmbedingService::class)
-                ->setChatbot($chatbot)
-                ->setEntity($aiEmbeddingModel)
-                ->generateEmbedding($embedding->getAttribute('content'));
+        try {
+            foreach ($embeddings as $embedding) {
+                $embeddingJson = app(EmbedingService::class)
+                    ->setChatbot($chatbot)
+                    ->setEntity($aiEmbeddingModel)
+                    ->generateEmbedding($embedding->getAttribute('content'));
 
-            $embedding->update([
-                'embedding'    => $embeddingJson->toArray(),
-                'trained_at'   => now(),
+                $embedding->update([
+                    'embedding'    => $embeddingJson->toArray(),
+                    'trained_at'   => now(),
+                ]);
+            }
+        } catch (\Throwable $e) {
+            \Log::error('[CHATBOT TRAIN] Embedding generation failed', [
+                'chatbot_id' => $chatbot->getKey(),
+                'exception'  => get_class($e),
+                'message'    => $e->getMessage(),
             ]);
+
+            return response()->json([
+                'type'    => 'error',
+                'message' => __('Training failed. Please check the AI provider key in settings and try again.'),
+            ], 422);
         }
 
         return ChatbotEmbeddingResource::collection($chatbot->embeddings()->get());
@@ -120,7 +133,7 @@ class ChatbotTrainController extends Controller
         if (Helper::appIsDemo()) {
             return response()->json([
                 'type'    => 'error',
-                'message' => 'This feature is disabled in Demo version.',
+                'message' => __('This feature is disabled in Demo version.'),
             ], 403);
         }
 
@@ -151,7 +164,7 @@ class ChatbotTrainController extends Controller
         if (Helper::appIsDemo()) {
             return response()->json([
                 'type'    => 'error',
-                'message' => 'This feature is disabled in Demo version.',
+                'message' => __('This feature is disabled in Demo version.'),
             ], 403);
         }
 
@@ -182,7 +195,7 @@ class ChatbotTrainController extends Controller
         if (Helper::appIsDemo()) {
             return response()->json([
                 'type'    => 'error',
-                'message' => 'This feature is disabled in Demo version.',
+                'message' => __('This feature is disabled in Demo version.'),
             ], 403);
         }
 
@@ -207,7 +220,7 @@ class ChatbotTrainController extends Controller
         if (Helper::appIsDemo()) {
             return response()->json([
                 'type'    => 'error',
-                'message' => 'This feature is disabled in Demo version.',
+                'message' => __('This feature is disabled in Demo version.'),
             ], 403);
         }
 
