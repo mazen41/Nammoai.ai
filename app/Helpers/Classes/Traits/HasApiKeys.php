@@ -151,6 +151,16 @@ trait HasApiKeys
         return config('deepseek.api_key');
     }
 
+    public static function setGroqKey($setting = null): string
+    {
+        $apiKeys = array_values(array_filter(array_map('trim', explode(',', (string) setting('groq_api_secret', '')))));
+        $key = $apiKeys ? $apiKeys[array_rand($apiKeys)] : '';
+        config(['groq.api_key' => $key]);
+        config(['groq.request_timeout' => 120]);
+
+        return $key;
+    }
+
     public static function setStableDiffusionKey($settingTwo = null): string
     {
         $settingTwo = $settingTwo ?? SettingTwo::getCache();

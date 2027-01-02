@@ -620,6 +620,7 @@ class ChatbotApplicationController extends Controller
             EngineEnum::GEMINI                              => setting('gemini_default_model', EntityEnum::GEMINI_3_FLASH->slug()),
             EngineEnum::DEEP_SEEK                           => setting('deepseek_default_model', EntityEnum::DEEPSEEK_CHAT->slug()),
             EngineEnum::X_AI                                => setting('xai_default_model', EntityEnum::GROK_2_1212->slug()),
+            EngineEnum::GROQ                                => setting('groq_default_model', EntityEnum::GROQ_GPT_OSS_120B->slug()),
             default                                         => $this->setting->openai_default_model ?: EntityEnum::GPT_4_O->slug(),
         };
 

@@ -86,7 +86,7 @@ class ChatbotTrainController extends Controller
         $data = $request->validated('data');
 
         $embeddings = ChatbotEmbedding::query()
-            ->whereNull('embedding')
+            ->whereNull('trained_at')
             ->whereIn('id', $data)
             ->get();
 
@@ -99,8 +99,8 @@ class ChatbotTrainController extends Controller
             ]);
         }
 
-        try {
-            foreach ($embeddings as $embedding) {
+        foreach ($embeddings as $embedding) {
+            try {
                 $embeddingJson = app(EmbedingService::class)
                     ->setChatbot($chatbot)
                     ->setEntity($aiEmbeddingModel)
@@ -110,18 +110,21 @@ class ChatbotTrainController extends Controller
                     'embedding'    => $embeddingJson->toArray(),
                     'trained_at'   => now(),
                 ]);
-            }
-        } catch (\Throwable $e) {
-            \Log::error('[CHATBOT TRAIN] Embedding generation failed', [
-                'chatbot_id' => $chatbot->getKey(),
-                'exception'  => get_class($e),
-                'message'    => $e->getMessage(),
-            ]);
+            } catch (\Throwable $e) {
+                // No working embedding provider (e.g. Gemini billing
+                // blocked, Groq has no embeddings): train in keyword
+                // fallback mode. Content is injected into the prompt
+                // at answer time, so the bot still answers from it.
+                \Log::warning('[CHATBOT TRAIN] Embedding unavailable, keyword fallback training', [
+                    'chatbot_id' => $chatbot->getKey(),
+                    'message'    => $e->getMessage(),
+                ]);
 
-            return response()->json([
-                'type'    => 'error',
-                'message' => __('Training failed. Please check the AI provider key in settings and try again.'),
-            ], 422);
+                $embedding->update([
+                    'embedding'    => null,
+                    'trained_at'   => now(),
+                ]);
+            }
         }
 
         return ChatbotEmbeddingResource::collection($chatbot->embeddings()->get());

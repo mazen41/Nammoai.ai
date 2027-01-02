@@ -786,6 +786,10 @@ Route::middleware(['auth', 'updateUserActivity'])
                     Route::get('anthropic/test', [SettingsController::class, 'anthropicTest'])->name('anthropic.test');
                     Route::post('anthropic', [SettingsController::class, 'anthropicSave']);
 
+                    Route::get('groq', [SettingsController::class, 'groq'])->name('groq');
+                    Route::get('groq/test', [SettingsController::class, 'groqTest'])->name('groq.test');
+                    Route::post('groq', [SettingsController::class, 'groqSave'])->name('groq.save');
+
                     Route::get('deepseek', [SettingsController::class, 'deepseek'])->name('deepseek');
                     Route::get('deepseek/test', [SettingsController::class, 'deepseekTest'])->name('deepseek.test');
                     Route::post('deepseek', [SettingsController::class, 'deepseekSave'])->name('deepseek.save');

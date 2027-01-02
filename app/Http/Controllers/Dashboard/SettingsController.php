@@ -440,6 +440,56 @@ class SettingsController extends Controller
         return response()->json([], 200);
     }
 
+    public function groq()
+    {
+        if (Helper::appIsDemo()) {
+            return to_route('dashboard.user.index')->with([
+                'status'  => 'error',
+                'message' => trans('This feature is disabled in demo mode.'),
+            ]);
+        }
+
+        return view('panel.admin.settings.groq');
+    }
+
+    public function groqSave(Request $request)
+    {
+        $data = $request->validate([
+            'groq_api_secret'    => 'required',
+            'groq_default_model' => 'required|string',
+        ]);
+
+        if (is_array($data['groq_api_secret'])) {
+            $data['groq_api_secret'] = implode(',', $data['groq_api_secret']);
+        }
+
+        setting($data)->save();
+
+        return redirect()->back()->with([
+            'type'    => 'success',
+            'message' => __('setting saved successfully.'),
+        ]);
+    }
+
+    public function groqTest()
+    {
+        if (Helper::appIsDemo()) {
+            return to_route('dashboard.user.index')->with([
+                'status'  => 'error',
+                'message' => trans('This feature is disabled in demo mode.'),
+            ]);
+        }
+
+        $token = ApiHelper::setGroqKey();
+        $response = Http::withHeaders([
+            'Accept'        => 'application/json',
+            'Authorization' => "Bearer $token",
+        ])->get('https://api.groq.com/openai/v1/models');
+
+        // Never echo the key itself.
+        echo $response->successful() ? 'Groq API - SUCCESS' : 'Groq API - FAILED (HTTP ' . $response->status() . ')';
+    }
+
     public function xAI()
     {
         if (Helper::appIsDemo()) {

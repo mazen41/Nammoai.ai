@@ -556,6 +556,7 @@
                 EngineEnum::GEMINI,
                 EngineEnum::DEEP_SEEK,
                 EngineEnum::X_AI,
+                EngineEnum::GROQ,
             ];
 
             // Pull only models that are enabled in the system (entities table, status=enabled)

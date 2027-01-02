@@ -24,12 +24,20 @@ class KnowledgeBase
         Collection $knowledgeBase,
     ): string {
 
-        $generator = $this
-            ->generator($entityEnum)
-            ->setInput($query)
-            ->generate();
+        try {
+            $generator = $this
+                ->generator($entityEnum)
+                ->setInput($query)
+                ->generate();
 
-        $queryEmbedding = $generator->embeddings[0]->embedding;
+            $queryEmbedding = $generator->embeddings[0]->embedding ?? null;
+        } catch (\Throwable) {
+            $queryEmbedding = null;
+        }
+
+        if (! $queryEmbedding) {
+            return json_encode($this->keywordFallback($query), JSON_THROW_ON_ERROR);
+        }
 
         $results = [];
 
@@ -62,6 +70,34 @@ class KnowledgeBase
         }, $results);
 
         return json_encode($texts, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Keyword-ranked trained content, used when no embedding
+     * provider is available (Groq has none; Gemini may be blocked).
+     */
+    public function keywordFallback(string $query, int $limit = 5): array
+    {
+        $rows = $this->chatbot->embeddings()
+            ->whereNotNull('trained_at')
+            ->get();
+
+        $terms = array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query)) ?: [], fn ($t) => mb_strlen($t) > 2));
+
+        $scored = $rows->map(function ($row) use ($terms) {
+            $haystack = mb_strtolower((string) $row->title . ' ' . (string) $row->content);
+            $score = 0;
+            foreach ($terms as $term) {
+                $score += substr_count($haystack, $term);
+            }
+
+            return ['content' => (string) $row->content, 'score' => $score];
+        })->sortByDesc('score');
+
+        $matched = $scored->filter(fn ($r) => $r['score'] > 0)->take($limit);
+        $picked = $matched->isNotEmpty() ? $matched : $scored->take($limit);
+
+        return $picked->pluck('content')->values()->all();
     }
 
     public function generator(EntityEnum $entityEnum): EmbedderInterface

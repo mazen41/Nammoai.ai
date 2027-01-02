@@ -16,6 +16,7 @@ use App\Domains\Engine\Drivers\FallAIEngineDriver;
 use App\Domains\Engine\Drivers\FreepikEngineDriver;
 use App\Domains\Engine\Drivers\GammaAIEngineDriver;
 use App\Domains\Engine\Drivers\GeminiEngineDriver;
+use App\Domains\Engine\Drivers\GroqEngineDriver;
 use App\Domains\Engine\Drivers\GoogleEngineDriver;
 use App\Domains\Engine\Drivers\HeygenEngineDriver;
 use App\Domains\Engine\Drivers\KlapEngineDriver;
@@ -102,6 +103,8 @@ enum EngineEnum: string implements Contracts\WithStringBackedEnum
     case GAMMA_AI = 'gamma_ai';
     case X_AI = 'x_ai';
 
+    case GROQ = 'groq';
+
     case AI_ML_MINIMAX = 'minimax';
 
     case OPEN_ROUTER = 'open_router';
@@ -145,6 +148,7 @@ enum EngineEnum: string implements Contracts\WithStringBackedEnum
             self::FAL_AI                 => __('Fal AI'),
             self::GAMMA_AI               => __('Gamma AI'),
             self::X_AI                   => __('X AI'),
+            self::GROQ                   => __('Groq'),
             self::PI_API                 => __('PiAPI'),
             self::AI_ML_MINIMAX          => __('AI/ML Minimax'),
             self::OPEN_ROUTER            => __('Open Router'),
@@ -188,6 +192,7 @@ enum EngineEnum: string implements Contracts\WithStringBackedEnum
             self::VIZARD           => VizardEngineDriver::class,
             self::KLAP             => KlapEngineDriver::class,
             self::X_AI             => XAIEngineDriver::class,
+            self::GROQ             => GroqEngineDriver::class,
             self::AI_ML_MINIMAX    => AiMlMinimaxAIEngineDriver::class,
             self::OPEN_ROUTER      => OpenRouterEngineDriver::class,
             self::TOGETHER         => TogetherEngineDriver::class,
@@ -354,6 +359,7 @@ enum EngineEnum: string implements Contracts\WithStringBackedEnum
             self::VIZARD   => [EntityEnum::AI_CLIP_VIZARD],
             self::KLAP     => [EntityEnum::AI_CLIP_KLAP],
             self::X_AI     => [EntityEnum::fromSlug(setting('xai_default_model', EntityEnum::GROK_2_1212->slug()))],
+            self::GROQ     => [EntityEnum::fromSlug(setting('groq_default_model', EntityEnum::GROQ_GPT_OSS_120B->slug()))],
 
             self::AI_ML_MINIMAX     => [EntityEnum::MUSIC_01],
             self::UNSPLASH          => [EntityEnum::UNSPLASH],
@@ -388,6 +394,7 @@ enum EngineEnum: string implements Contracts\WithStringBackedEnum
             self::GEMINI           => EntityEnum::fromSlug(setting('gemini_default_model', EntityEnum::GEMINI_3_FLASH->slug())),
             self::DEEP_SEEK        => EntityEnum::fromSlug(setting('deepseek_default_model', EntityEnum::DEEPSEEK_CHAT->slug())),
             self::X_AI             => EntityEnum::fromSlug(setting('xai_default_model', EntityEnum::GROK_2_1212->slug())),
+            self::GROQ             => EntityEnum::fromSlug(setting('groq_default_model', EntityEnum::GROQ_GPT_OSS_120B->slug())),
             default                => throw new Exception('No default model found for engine ' . $this->value),
         };
     }

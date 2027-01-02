@@ -85,7 +85,7 @@ class ChatbotStoreRequest extends FormRequest
             'avatar'                    => $this->input('avatar') ?: ChatbotAvatar::query()->first()?->getAttribute('avatar'),
             'uuid'                      => Str::uuid()->toString(),
             'user_id'                   => Auth::id(),
-            'ai_model'                  => $this->input('ai_model') ?: EntityEnum::GEMINI_2_5_FLASH->value,
+            'ai_model'                  => $this->input('ai_model') ?: EntityEnum::GROQ_GPT_OSS_120B->value,
             'ai_embedding_model'        => $this->get('ai_embedding_model') ?: EntityEnum::GEMINI_EMBEDDING_001->value,
             'suggested_prompts'         => $suggestedPrompts,
             'suggested_prompts_enabled' => (bool) $this->boolean('suggested_prompts_enabled'),

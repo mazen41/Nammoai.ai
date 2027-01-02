@@ -317,6 +317,10 @@ enum EntityEnum: string
     case GROK_4_1_FAST_NON_REASONING = 'grok-4-1-fast-non-reasoning';
     case GROK_4_5 = 'grok-4.5';
 
+    // Groq (OpenAI-compatible, api.groq.com)
+    case GROQ_GPT_OSS_120B = 'openai/gpt-oss-120b';
+    case GROQ_GPT_OSS_20B = 'openai/gpt-oss-20b';
+
     case GAMMA_AI = 'gamma-ai';
     case VEED = 'veed';
     case VEED_FABRIC = 'veed/fabric-1.0';
@@ -732,6 +736,10 @@ enum EntityEnum: string
             self::GROK_4,
             self::GROK_4_1_FAST_REASONING => 0.0200,
 
+            // Groq
+            self::GROQ_GPT_OSS_120B => 0.0015,
+            self::GROQ_GPT_OSS_20B  => 0.0007,
+
             // DeepSeek
             self::DEEPSEEK_CHAT     => 0.0015,
             self::DEEPSEEK_REASONER => 0.0029,
@@ -1106,6 +1114,9 @@ enum EntityEnum: string
             self::GROK_4_1_FAST_REASONING     => __('Grok 4.1 Fast Reasoning'),
             self::GROK_4_1_FAST_NON_REASONING => __('Grok 4.1 Fast Non-Reasoning'),
             self::GROK_4_5                    => __('Grok 4.5'),
+            // Groq
+            self::GROQ_GPT_OSS_120B           => __('Groq GPT-OSS 120B'),
+            self::GROQ_GPT_OSS_20B            => __('Groq GPT-OSS 20B'),
             // Gamma AI
             self::GAMMA_AI => __('Gamma AI'),
             // FAL AI
@@ -1412,6 +1423,8 @@ enum EntityEnum: string
             self::GROK_2_1212, self::GROK_2_VISION_1212, self::GROK_3, self::GROK_3_MINI, self::GROK_3_FAST,
             self::GROK_3_MINI_FAST, self::GROK_4, self::GROK_4_FAST, self::GROK_4_1_FAST_REASONING, self::GROK_4_1_FAST_NON_REASONING,
             self::GROK_4_5 => EngineEnum::X_AI,
+            // Groq
+            self::GROQ_GPT_OSS_120B, self::GROQ_GPT_OSS_20B => EngineEnum::GROQ,
             // Gamma AI
             self::GAMMA_AI => EngineEnum::GAMMA_AI,
             // FAL AI
@@ -1633,6 +1646,9 @@ enum EntityEnum: string
             self::GROK_4_1_FAST_REASONING     => XAI\Grok41FastReasoningDriver::class,
             self::GROK_4_1_FAST_NON_REASONING => XAI\Grok41FastNonReasoningDriver::class,
             self::GROK_4_5                    => XAI\Grok45Driver::class,
+            // Groq
+            self::GROQ_GPT_OSS_120B           => Groq\GroqGptOss120bDriver::class,
+            self::GROQ_GPT_OSS_20B            => Groq\GroqGptOss20bDriver::class,
 
             // Gamma AI
             self::GAMMA_AI => GammaAIDriver::class,
@@ -1911,6 +1927,9 @@ enum EntityEnum: string
             self::GROK_4_1_FAST_REASONING     => 0.00001995,
             self::GROK_4_1_FAST_NON_REASONING => 0.00001995,
             self::GROK_4_5                    => 0.000008,
+            // Groq
+            self::GROQ_GPT_OSS_120B          => 0.000001,
+            self::GROQ_GPT_OSS_20B           => 0.0000005,
 
             // FAL AI
             self::NANO_BANANA            => 0.039,

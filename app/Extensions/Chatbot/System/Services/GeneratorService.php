@@ -8,6 +8,7 @@ use App\Domains\Entity\Facades\Entity;
 use App\Extensions\Chatbot\System\Generators\AnthropicGenerator;
 use App\Extensions\Chatbot\System\Generators\Contracts\Generator;
 use App\Extensions\Chatbot\System\Generators\GeminiGenerator;
+use App\Extensions\Chatbot\System\Generators\GroqGenerator;
 use App\Extensions\Chatbot\System\Generators\OpenAIGenerator;
 use App\Extensions\Chatbot\System\Models\Chatbot;
 use App\Extensions\Chatbot\System\Models\ChatbotConversation;
@@ -74,6 +75,7 @@ class GeneratorService
                 EngineEnum::GEMINI    => setting('gemini_default_model', EntityEnum::GEMINI_2_5_FLASH->slug()),
                 EngineEnum::DEEP_SEEK => setting('deepseek_default_model', EntityEnum::DEEPSEEK_CHAT->slug()),
                 EngineEnum::X_AI      => setting('xai_default_model', EntityEnum::GROK_2_1212->slug()),
+                EngineEnum::GROQ      => setting('groq_default_model', EntityEnum::GROQ_GPT_OSS_120B->slug()),
                 default               => $setting->openai_default_model ?: EntityEnum::GPT_4_O->slug(),
             };
         }
@@ -84,6 +86,7 @@ class GeneratorService
 
         return match ($engine) {
             EngineEnum::GEMINI    => app(GeminiGenerator::class),
+            EngineEnum::GROQ      => app(GroqGenerator::class),
             EngineEnum::ANTHROPIC => app(AnthropicGenerator::class),
             EngineEnum::OPEN_AI,
             EngineEnum::DEEP_SEEK,
