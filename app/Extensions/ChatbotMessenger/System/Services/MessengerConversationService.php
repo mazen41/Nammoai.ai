@@ -137,9 +137,24 @@ class MessengerConversationService
         }
     }
 
+    /** Send a fixed reply (postback greeting, attachment ack) and record it. */
+    public function sendDirectReply(ChatbotConversation $conversation, string $message): void
+    {
+        $chatbotChannel = ChatbotChannel::find($this->channelId);
+        if (! $chatbotChannel) {
+            return;
+        }
+        $messenger = app(MessengerService::class)->setChatbotChannel($chatbotChannel);
+        $recipient = data_get($this->payload, 'sender.id');
+        $this->insertMessage($conversation, $message, 'assistant', $conversation->chatbot->ai_model);
+        if ($recipient) {
+            $messenger->sendText($message, $recipient);
+        }
+    }
+
     protected function sendUnsupportedMessageType(ChatbotConversation $conversation, Chatbot $chatbot, MessengerService $messenger, string $recipient): void
     {
-        $message = trans('The chatbot does not support the type of message you are sending.');
+        $message = 'وصلتنا رسالتك، شكرًا ليك 🙏 لو تقدر تكتب سؤالك كنص هنقدر نساعدك أسرع.';
         $this->insertMessage($conversation, $message, 'assistant', $chatbot->ai_model);
         $messenger->sendText($message, $recipient);
     }
@@ -148,11 +163,11 @@ class MessengerConversationService
     {
         $conversation->update(['connect_agent_at' => now()]);
 
-        if ($connectMessage = $chatbot->connect_message) {
-            $chatbotHistory = $this->insertMessage($conversation, $connectMessage, 'assistant', $chatbot->ai_model, true);
-            $messenger->sendText($connectMessage, $recipient);
-            $this->dispatchAgentEvent($chatbot, $conversation, $chatbotHistory);
-        }
+        $connectMessage = $chatbot->connect_message
+            ?: 'تمام، تم تحويلك لموظف بشري من خدمة العملاء وسيتواصل معك في أقرب وقت. شكرًا لانتظارك 🙏';
+        $chatbotHistory = $this->insertMessage($conversation, $connectMessage, 'assistant', $chatbot->ai_model, true);
+        $messenger->sendText($connectMessage, $recipient);
+        $this->dispatchAgentEvent($chatbot, $conversation, $chatbotHistory);
     }
 
     protected function dispatchAgentEvent(Chatbot $chatbot, ChatbotConversation $conversation, ?ChatbotHistory $chatbotHistory): void
@@ -168,7 +183,24 @@ class MessengerConversationService
 
     protected function isHumanAgentCommand(Chatbot $chatbot, string $message): bool
     {
-        return str_contains($message, $this->humanAgentCommand) && $chatbot->interaction_type === InteractionType::SMART_SWITCH;
+        if (str_contains($message, $this->humanAgentCommand)) {
+            return true;
+        }
+        // Natural-language human requests (Arabic + English), any interaction type.
+        $patterns = [
+            'موظف بشري', 'موظف حقيقي', 'شخص حقيقي', 'إنسان حقيقي', 'انسان حقيقي',
+            'خدمة العملاء', 'خدمه العملاء', 'الدعم الفني', 'اتكلم مع حد', 'أكلم حد',
+            'اكلم حد', 'كلمني حد', 'عايز موظف', 'عاوز موظف', 'أريد موظف',
+            'human agent', 'real person', 'talk to a human', 'speak to a human',
+            'customer service representative', 'live agent',
+        ];
+        $lower = mb_strtolower($message);
+        foreach ($patterns as $pattern) {
+            if (str_contains($lower, $pattern)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -281,19 +281,14 @@ class FacebookController extends Controller
             'method' => $request->method(),
             'url' => $request->fullUrl(),
             'ip' => $request->ip(),
-            'has_payload' => $request->hasContent(),
+            'has_payload' => strlen((string) $request->getContent()) > 0,
         ]);
 
         // GET: Verification handshake
         if ($request->isMethod('GET')) {
             $verify_token = setting('FACEBOOK_WEBHOOK_SECRET', 'default-password');
 
-            Log::info('[FB WEBHOOK] Verification attempt', [
-                'hub_mode'         => $request->get('hub_mode'),
-                'hub_verify_token' => $request->get('hub_verify_token'),
-                'expected_token'   => $verify_token,
-                'match'            => $request->get('hub_verify_token') === $verify_token,
-            ]);
+            Log::info('[FB WEBHOOK] Verification attempt');
 
             if ($request->get('hub_mode') === 'subscribe' && $request->get('hub_verify_token') === $verify_token) {
                 return response($request->get('hub_challenge'), 200)
@@ -313,12 +308,10 @@ class FacebookController extends Controller
                 if (class_exists(WebhookProcessor::class)) {
                     $processor = app(WebhookProcessor::class);
 
-                    $appSecret = setting('FACEBOOK_APP_SECRET');
+                    $appSecret = setting('FACEBOOK_APP_SECRET') ?: env('FACEBOOK_APP_SECRET');
 
-                    if ($appSecret && ! $processor->verifySignature($request, $appSecret)) {
-                        Log::warning('[FB WEBHOOK] Signature verification failed', [
-                            'signature_header' => $request->header('X-Hub-Signature-256'),
-                        ]);
+                    if (! $appSecret || ! $processor->verifySignature($request, $appSecret)) {
+                        Log::warning('[FB WEBHOOK] Signature verification failed');
 
                         return response('Invalid signature', 403);
                     }

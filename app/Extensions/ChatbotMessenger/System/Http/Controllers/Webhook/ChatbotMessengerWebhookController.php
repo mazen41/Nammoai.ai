@@ -4,6 +4,7 @@ namespace App\Extensions\ChatbotMessenger\System\Http\Controllers\Webhook;
 
 use App\Extensions\Chatbot\System\Models\ChatbotChannel;
 use App\Extensions\Chatbot\System\Models\ChatbotChannelWebhook;
+use App\Extensions\Chatbot\System\Models\ChatbotHistory;
 use App\Extensions\ChatbotMessenger\System\Services\MessengerConversationService;
 use App\Http\Controllers\Controller;
 use App\Models\ConnectedAccount;
@@ -16,16 +17,8 @@ class ChatbotMessengerWebhookController extends Controller
         public MessengerConversationService $service
     ) {}
 
-    /**
-     * Test endpoint to verify webhook is accessible
-     */
     public function test()
     {
-        Log::info('[FB WEBHOOK TEST] Test endpoint accessed', [
-            'timestamp' => now()->toIso8601String(),
-            'ip' => request()->ip(),
-        ]);
-
         return response()->json([
             'status' => 'success',
             'message' => 'Webhook endpoint is accessible',
@@ -34,197 +27,121 @@ class ChatbotMessengerWebhookController extends Controller
     }
 
     /**
-     * Global webhook handler that routes via ConnectedAccount
-     * GET: Meta webhook verification
-     * POST: Handle actual Facebook Messenger events
+     * Fail-closed X-Hub-Signature-256 verification (HMAC-SHA256 of the raw body).
      */
+    public static function verifySignature(Request $request): bool
+    {
+        $secret = setting('FACEBOOK_APP_SECRET') ?: env('FACEBOOK_APP_SECRET');
+
+        if (! $secret) {
+            Log::error('Messenger webhook: FACEBOOK_APP_SECRET not configured — rejecting (fail-closed)');
+            return false;
+        }
+
+        $signature = (string) $request->header('X-Hub-Signature-256', '');
+
+        if ($signature === '') {
+            return false;
+        }
+
+        $expected = 'sha256=' . hash_hmac('sha256', $request->getContent(), (string) $secret);
+
+        return hash_equals($expected, $signature);
+    }
+
     public function handleGlobal(Request $request)
     {
-        Log::info('[FB WEBHOOK DEBUG] REQUEST RECEIVED', [
-            'method' => $request->method(),
-            'url' => $request->fullUrl(),
-            'content_type' => $request->header('Content-Type'),
-            'object' => $request->input('object'),
-            'entry_count' => count($request->input('entry', [])),
-        ]);
-
-        // LOG FULL PAYLOAD (SANITIZED) FOR DEBUGGING
-        $payload = $request->json()->all();
-        Log::info('[FB WEBHOOK DEBUG] Full payload structure', [
-            'object' => $payload['object'] ?? null,
-            'entry_count' => count($payload['entry'] ?? []),
-            'entry_0_keys' => array_keys($payload['entry'][0] ?? []),
-            'entry_0_id' => $payload['entry'][0]['id'] ?? null,
-            'entry_0_time' => $payload['entry'][0]['time'] ?? null,
-            'has_changes' => isset($payload['entry'][0]['changes']),
-            'has_messaging' => isset($payload['entry'][0]['messaging']),
-        ]);
-
-        // Handle Meta webhook verification (GET)
         if ($request->isMethod('get')) {
             return $this->verifyWebhookSubscription($request);
         }
 
-        // Only process 'page' object webhooks
+        if (! self::verifySignature($request)) {
+            Log::warning('Messenger webhook: signature verification failed — rejected');
+            return response('Forbidden', 403);
+        }
+
         if ($request->input('object') !== 'page') {
-            Log::info('[FB WEBHOOK DEBUG] Ignoring non-page object', [
-                'object' => $request->input('object'),
-            ]);
             return response('OK', 200);
         }
 
-        $pageId   = data_get($request->input('entry.0'), 'id');
-        $messaging = $request->input('entry.0.messaging.0');
-        $changes = $request->input('entry.0.changes', []);
+        $entries = $request->input('entry', []);
 
-        Log::info('[FB WEBHOOK DEBUG] Page event received', [
-            'page_id' => $pageId,
-            'has_messaging' => !empty($messaging),
-            'has_changes' => !empty($changes),
-            'change_count' => count($changes),
-            'messaging_keys' => $messaging ? array_keys($messaging) : [],
-        ]);
-
-        // LOG ALL CHANGES FOR DEBUGGING
-        if (!empty($changes)) {
-            foreach ($changes as $index => $change) {
-                Log::info('[FB WEBHOOK DEBUG] All changes received', [
-                    'change_index' => $index,
-                    'field' => $change['field'] ?? null,
-                    'value_keys' => array_keys($change['value'] ?? []),
-                    'item' => $change['value']['item'] ?? null,
-                    'verb' => $change['value']['verb'] ?? null,
-                ]);
-            }
-        }
-
-        // CHECK FOR FEED EVENTS AND ROUTE TO AUTOMATION PROCESSOR
-        if (!empty($changes)) {
-            foreach ($changes as $change) {
-                $field = $change['field'] ?? '';
-                $value = $change['value'] ?? [];
-
-                if ($field === 'feed') {
-                    Log::info('[FB WEBHOOK DEBUG] FEED EVENT - Routing to SocialMediaAutomation processor', [
-                        'page_id' => $pageId,
-                        'item' => $value['item'] ?? null,
-                        'verb' => $value['verb'] ?? null,
-                    ]);
-
-                    // Try to process feed events via SocialMediaAutomation
-                    if (class_exists(\App\Extensions\SocialMediaAutomation\System\Services\WebhookProcessor::class)) {
-                        try {
-                            $processor = app(\App\Extensions\SocialMediaAutomation\System\Services\WebhookProcessor::class);
-                            $processor->processFacebookPayload($request->json()->all());
-                            Log::info('[FB WEBHOOK DEBUG] Feed event processed by SocialMediaAutomation');
-                        } catch (\Throwable $e) {
-                            Log::error('[FB WEBHOOK DEBUG] SocialMediaAutomation processing failed', [
-                                'error' => $e->getMessage(),
-                                'file' => $e->getFile(),
-                                'line' => $e->getLine(),
-                            ]);
-                        }
-                    } else {
-                        Log::warning('[FB WEBHOOK DEBUG] SocialMediaAutomation extension not found');
-                    }
-
-                    // Return after processing feed event
-                    return response('OK', 200);
+        // Feed/comment events -> SocialMediaAutomation (once for the whole payload).
+        $hasFeed = false;
+        foreach ($entries as $entry) {
+            foreach ($entry['changes'] ?? [] as $change) {
+                if (($change['field'] ?? '') === 'feed') {
+                    $hasFeed = true;
+                    break 2;
                 }
             }
         }
-
-        // Original messaging event handling continues below
-        $messaging = $request->input('entry.0.messaging.0');
-
-        if (!$pageId) {
-            Log::warning('[FB WEBHOOK DEBUG] Missing page ID in entry.0.id');
-            return response('Bad Request', 400);
+        if ($hasFeed && class_exists(\App\Extensions\SocialMediaAutomation\System\Services\WebhookProcessor::class)) {
+            try {
+                app(\App\Extensions\SocialMediaAutomation\System\Services\WebhookProcessor::class)
+                    ->processFacebookPayload($request->json()->all());
+            } catch (\Throwable $e) {
+                Log::error('Messenger webhook: SocialMediaAutomation processing failed', ['error' => $e->getMessage()]);
+            }
         }
 
-        if (!$messaging) {
-            Log::info('[FB WEBHOOK DEBUG] No messaging entry, skipping (this was a feed event)');
-            return response('OK', 200);
+        // Messaging events: iterate ALL entries and ALL messaging events.
+        foreach ($entries as $entry) {
+            $pageId = $entry['id'] ?? null;
+            foreach ($entry['messaging'] ?? [] as $messaging) {
+                if (! $pageId) {
+                    continue;
+                }
+                $resolved = $this->resolveChannel((string) $pageId);
+                if (! $resolved) {
+                    continue;
+                }
+                [$chatbotId, $channelId] = $resolved;
+                $this->processMessagingEvent($chatbotId, $channelId, $request, $messaging);
+            }
         }
 
-        // Look up the ConnectedAccount for this page
+        return response('OK', 200);
+    }
+
+    /** @return array{0:int,1:int}|null [chatbotId, channelId] */
+    private function resolveChannel(string $pageId): ?array
+    {
         $account = ConnectedAccount::query()
             ->where('platform', 'messenger')
             ->where('account_identifier', $pageId)
             ->where('connection_status', 'connected')
             ->first();
 
-        if (!$account) {
-            Log::warning('Messenger webhook: no ConnectedAccount found for page', [
-                'page_id' => $pageId,
-            ]);
-            return response('OK', 200);
+        if (! $account) {
+            Log::warning('Messenger webhook: no ConnectedAccount found for page', ['page_id' => $pageId]);
+            return null;
         }
 
-        // Find ALL chatbots linked to this account via the pivot table (don't filter by active — let the chatbot's own logic handle that)
         $allChatbots = $account->extChatbots()->get();
-        $chatbots    = $allChatbots->where('active', true);
-
-        Log::info('Messenger webhook: chatbots found for account', [
-            'account_id'        => $account->id,
-            'page_id'           => $pageId,
-            'total_linked'      => $allChatbots->count(),
-            'active_count'      => $chatbots->count(),
-            'all_chatbot_ids'   => $allChatbots->pluck('id')->toArray(),
-            'active_chatbot_ids' => $chatbots->pluck('id')->toArray(),
-        ]);
-
-        // If no active chatbots, fall back to any linked chatbot
+        $chatbots = $allChatbots->where('active', true);
         if ($chatbots->isEmpty()) {
             $chatbots = $allChatbots;
-            Log::warning('Messenger webhook: no active chatbots found — falling back to all linked chatbots (including inactive)', [
-                'account_id'   => $account->id,
-                'page_id'      => $pageId,
-                'chatbot_count' => $chatbots->count(),
-            ]);
         }
-
         if ($chatbots->isEmpty()) {
-            Log::warning('Messenger webhook: account has NO linked chatbots at all — assign one on the Channel step', [
-                'account_id' => $account->id,
-                'page_id'    => $pageId,
-            ]);
-            return response('OK', 200);
-        }
-
-        if ($chatbots->count() > 1) {
-            Log::info('Messenger webhook: multiple chatbots, using most recently updated', [
-                'selected_id' => $chatbots->sortByDesc('updated_at')->first()->id,
-            ]);
+            Log::warning('Messenger webhook: account has NO linked chatbots', ['page_id' => $pageId]);
+            return null;
         }
 
         $chatbot = $chatbots->sortByDesc('updated_at')->first();
 
-        // Find or create the ChatbotChannel, ensuring access_token is always up to date
+        $credentials = [
+            'page_id'              => $pageId,
+            'connected_account_id' => $account->id,
+            'access_token'         => $account->access_token,
+        ];
+
         $channel = ChatbotChannel::query()
             ->where('chatbot_id', $chatbot->id)
             ->where('channel', 'messenger')
             ->first();
 
-        // The Page access token lives on the ConnectedAccount (encrypted).
-        // We must store/refresh it in channel credentials so MessengerService can send replies.
-        // Note: $account->access_token uses the 'encrypted' cast and returns the plaintext value even though it's in $hidden.
-        $rawToken = $account->access_token;
-
-        Log::info('Messenger webhook: building credentials', [
-            'chatbot_id'   => $chatbot->id,
-            'account_id'   => $account->id,
-            'has_token'    => !empty($rawToken),
-            'token_prefix' => $rawToken ? substr($rawToken, 0, 8) . '...' : 'EMPTY',
-        ]);
-
-        $credentials = [
-            'page_id'              => $pageId,
-            'connected_account_id' => $account->id,
-            'access_token'         => $rawToken,
-        ];
-
-        if (!$channel) {
+        if (! $channel) {
             $channel = ChatbotChannel::create([
                 'user_id'      => $chatbot->user_id,
                 'chatbot_id'   => $chatbot->id,
@@ -232,20 +149,13 @@ class ChatbotMessengerWebhookController extends Controller
                 'credentials'  => $credentials,
                 'connected_at' => now(),
             ]);
-            Log::info('Messenger webhook: created ChatbotChannel', ['channel_id' => $channel->id]);
         } else {
-            // Refresh the access token in case it was rotated
             $channel->update(['credentials' => $credentials]);
-            Log::info('Messenger webhook: refreshed ChatbotChannel credentials', ['channel_id' => $channel->id]);
         }
 
-        return $this->processWebhook($chatbot->id, $channel->id, $request);
+        return [(int) $chatbot->id, (int) $channel->id];
     }
 
-    /**
-     * Verify Meta webhook subscription
-     * Meta sends GET with hub.mode, hub.verify_token, hub.challenge
-     */
     protected function verifyWebhookSubscription(Request $request)
     {
         $mode = $request->query('hub_mode');
@@ -257,41 +167,37 @@ class ChatbotMessengerWebhookController extends Controller
             ?: setting('MESSENGER_VERIFY_TOKEN')
             ?: setting('INSTAGRAM_VERIFY_TOKEN');
 
-        if (!$expectedToken) {
-            Log::error('Messenger webhook verification failed: MESSENGER_WEBHOOK_VERIFY_TOKEN not configured in .env or settings');
+        if (! $expectedToken) {
+            Log::error('Messenger webhook verification failed: verify token not configured');
             return response('Webhook verification token not configured', 500);
         }
 
-        if ($mode === 'subscribe' && $token === $expectedToken) {
-            Log::info('Messenger webhook verification successful');
+        if ($mode === 'subscribe' && is_string($token) && hash_equals((string) $expectedToken, $token)) {
             return response($challenge, 200);
         }
 
-        Log::warning('Messenger webhook verification failed', [
-            'mode' => $mode,
-            'token_received' => $token,
-            'token_expected' => $expectedToken,
-        ]);
+        Log::warning('Messenger webhook verification failed', ['mode' => $mode]);
 
         return response('Forbidden', 403);
     }
 
-    /**
-     * Legacy channel-based webhook handler (backward compatibility)
-     */
-    public function handle(
-        int $chatbotId,
-        int $channelId,
-        Request $request
-    ) {
+    /** Legacy channel-based webhook handler (backward compatibility). */
+    public function handle(int $chatbotId, int $channelId, Request $request)
+    {
+        if ($request->isMethod('get')) {
+            return $this->verifyWebhookSubscription($request);
+        }
+
+        if (! self::verifySignature($request)) {
+            Log::warning('Messenger webhook (legacy): signature verification failed — rejected');
+            return response('Forbidden', 403);
+        }
+
         return $this->processWebhook($chatbotId, $channelId, $request);
     }
 
     private function processWebhook(int $chatbotId, int $channelId, Request $request)
     {
-        $channel = ChatbotChannel::query()->findOrFail($channelId);
-
-        // Persist the raw webhook payload for debugging
         try {
             ChatbotChannelWebhook::query()->create([
                 'chatbot_id'         => $chatbotId,
@@ -303,46 +209,84 @@ class ChatbotMessengerWebhookController extends Controller
             Log::warning('Messenger webhook: could not persist webhook payload', ['error' => $e->getMessage()]);
         }
 
-        $messaging = $request->input('entry.0.messaging.0');
-
-        if (!$messaging) {
-            // Delivery receipts, read events, etc. — not a user message, skip silently
-            Log::info('Messenger webhook: no messaging entry, skipping (delivery/read event)', [
-                'chatbot_id' => $chatbotId,
-                'entry_keys' => array_keys($request->input('entry.0', [])),
-            ]);
-            return response('OK', 200);
+        foreach ($request->input('entry', []) as $entry) {
+            foreach ($entry['messaging'] ?? [] as $messaging) {
+                $this->processMessagingEvent($chatbotId, $channelId, $request, $messaging);
+            }
         }
 
-        // Skip echo events (messages sent by the page itself)
-        if (data_get($messaging, 'message.is_echo')) {
-            Log::info('Messenger webhook: skipping echo message', ['chatbot_id' => $chatbotId]);
-            return response('OK', 200);
+        return response('OK', 200);
+    }
+
+    private function processMessagingEvent(int $chatbotId, int $channelId, Request $request, array $messaging): void
+    {
+        // Echo / delivery / read receipts: ignore.
+        if (data_get($messaging, 'message.is_echo') || isset($messaging['delivery']) || isset($messaging['read'])) {
+            return;
         }
 
-        // Skip delivery/read receipts
-        if (isset($messaging['delivery']) || isset($messaging['read'])) {
-            Log::info('Messenger webhook: skipping delivery/read receipt', ['chatbot_id' => $chatbotId]);
-            return response('OK', 200);
+        // Opt-in events: acknowledge silently, no reply, no "unsupported" message.
+        if (isset($messaging['optin'])) {
+            Log::info('Messenger webhook: optin acknowledged silently', ['chatbot_id' => $chatbotId]);
+            return;
         }
 
+        $senderId = data_get($messaging, 'sender.id');
+        if (! $senderId) {
+            return;
+        }
+
+        // Dedupe by message.mid (Meta retries deliveries).
+        $mid = data_get($messaging, 'message.mid') ?? data_get($messaging, 'postback.mid');
+        if ($mid && ChatbotHistory::query()->where('message_id', $mid)->where('role', 'user')->exists()) {
+            Log::info('Messenger webhook: duplicate mid skipped', ['chatbot_id' => $chatbotId]);
+            return;
+        }
+
+        $directReply = null;
         $messageText = data_get($messaging, 'message.text');
-        $senderId    = data_get($messaging, 'sender.id');
 
-        Log::info('Messenger webhook: processing message', [
-            'chatbot_id'      => $chatbotId,
-            'channel_id'      => $channelId,
-            'sender_id'       => $senderId,
-            'has_text'        => !empty($messageText),
-            'message_preview' => $messageText ? mb_substr($messageText, 0, 80) : null,
-            'channel_creds'   => [
-                'has_page_id'     => !empty(data_get($channel->credentials, 'page_id')),
-                'has_token'       => !empty(data_get($channel->credentials, 'access_token')),
-                'token_prefix'    => data_get($channel->credentials, 'access_token')
-                    ? substr(data_get($channel->credentials, 'access_token'), 0, 8) . '...'
-                    : 'MISSING',
-            ],
-        ]);
+        // Postback (e.g. Get Started).
+        if (isset($messaging['postback'])) {
+            $payload = (string) data_get($messaging, 'postback.payload', '');
+            $title = (string) data_get($messaging, 'postback.title', '');
+            if (in_array(strtoupper($payload), ['GET_STARTED', 'GET_STARTED_PAYLOAD', 'START'], true) || $payload === '') {
+                $messageText = $title !== '' ? $title : 'ابدأ';
+                $directReply = "أهلًا بيك 👋\nأنا مساعد المتجر، أقدر أساعدك في:\n• أسعار المنتجات والفساتين\n• مواعيد العمل والشحن والاسترجاع\n• حالة طلبك (ابعتلنا رقم الطلب)\nاكتب سؤالك وهنرد عليك على طول.";
+            } else {
+                $messageText = $this->payloadToIntent($payload, $title);
+            }
+            // Give postbacks a mid for dedupe/history if Meta sent one.
+            if ($mid) {
+                $messaging['message']['mid'] = $mid;
+            }
+        }
+
+        // Quick reply: payload carries the intent.
+        $quickPayload = data_get($messaging, 'message.quick_reply.payload');
+        if (is_string($quickPayload) && $quickPayload !== '') {
+            $messageText = $this->payloadToIntent($quickPayload, (string) $messageText);
+        }
+
+        // Attachment without text: graceful Arabic reply, keep the URL in history.
+        $attachments = data_get($messaging, 'message.attachments', []);
+        if ((is_string($messageText) && trim($messageText) !== '') === false && ! empty($attachments)) {
+            $urls = [];
+            foreach ($attachments as $attachment) {
+                $url = data_get($attachment, 'payload.url');
+                if (is_string($url) && $url !== '') {
+                    $urls[] = $url;
+                }
+            }
+            $messageText = '[مرفق]' . ($urls ? ' ' . implode(' ', $urls) : '');
+            $directReply = 'وصلنا المرفق، شكرًا ليك 🙏 لو تقدر تكتب لنا وصف بسيط للي بتدور عليه (اسم المنتج أو المقاس أو اللون) هنساعدك على طول.';
+        }
+
+        if (! is_string($messageText) || trim($messageText) === '') {
+            return;
+        }
+
+        $messaging['message']['text'] = $messageText;
 
         try {
             $this->service
@@ -352,50 +296,50 @@ class ChatbotMessengerWebhookController extends Controller
                 ->setPayload($messaging);
 
             $conversation = $this->service->storeConversation();
-
-            /** @var \App\Extensions\Chatbot\System\Models\Chatbot $chatbot */
             $chatbot = $this->service->getChatbot();
-
-            Log::info('Messenger webhook: conversation stored, inserting user message', [
-                'chatbot_id'      => $chatbotId,
-                'conversation_id' => $conversation->id,
-                'chatbot_active'  => $chatbot->getAttribute('active'),
-                'ai_model'        => $chatbot->getAttribute('ai_model'),
-            ]);
 
             $this->service->insertMessage(
                 conversation: $conversation,
-                message:      $messageText ?? '',
-                role:         'user',
-                model:        $chatbot->getAttribute('ai_model')
+                message: $messageText,
+                role: 'user',
+                model: $chatbot->getAttribute('ai_model')
             );
 
-            $this->service->handle();
-
-            Log::info('Messenger webhook: message handled successfully', [
-                'chatbot_id'      => $chatbotId,
-                'conversation_id' => $conversation->id,
-            ]);
+            if ($directReply !== null) {
+                $this->service->sendDirectReply($conversation, $directReply);
+            } else {
+                $this->service->handle();
+            }
         } catch (\Throwable $e) {
-            Log::error('Messenger webhook: FATAL error during message processing', [
+            Log::error('Messenger webhook: error during message processing', [
                 'chatbot_id' => $chatbotId,
                 'channel_id' => $channelId,
                 'error'      => $e->getMessage(),
                 'file'       => $e->getFile() . ':' . $e->getLine(),
-                'trace'      => mb_substr($e->getTraceAsString(), 0, 2000),
             ]);
         }
-
-        return response('OK', 200);
     }
 
-    private function verifyWebhook($verifyToken): void
+    private function payloadToIntent(string $payload, string $fallbackText): string
     {
-        if (isset($_GET['hub_verify_token']) && $_GET['hub_verify_token'] === $verifyToken) {
-            if (isset($_GET['hub_challenge'])) {
-                echo $_GET['hub_challenge'];
-                exit;
-            }
+        $map = [
+            'PRICE' => 'كم سعر الفستان؟',
+            'PRICES' => 'ما هي أسعار المنتجات؟',
+            'SHIPPING' => 'كم يستغرق الشحن؟',
+            'HOURS' => 'ما هي مواعيد العمل؟',
+            'HUMAN' => 'أريد التحدث مع موظف بشري',
+            'HUMAN_AGENT' => 'أريد التحدث مع موظف بشري',
+            'ORDER' => 'أريد معرفة حالة طلبي',
+            'ORDER_STATUS' => 'أريد معرفة حالة طلبي',
+        ];
+        $key = strtoupper(trim($payload));
+        if (isset($map[$key])) {
+            return $map[$key];
         }
+        // Payloads containing Arabic or spaces are human intents — use as-is.
+        if (preg_match('/\p{Arabic}|\s/u', $payload)) {
+            return $payload;
+        }
+        return trim($fallbackText) !== '' ? $fallbackText : $payload;
     }
 }

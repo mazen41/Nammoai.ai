@@ -15,7 +15,6 @@ class Authenticate extends Middleware
     {
         \Log::info('[AUTH MIDDLEWARE] Request received', [
             'url' => $request->url(),
-            'session_id' => session()->getId(),
             'has_session' => session()->has('_token'),
             'auth_check' => Auth::check(),
         ]);

@@ -95,13 +95,30 @@ class WebhookProcessor
                     continue;
                 }
 
+                // Only newly added comments trigger automation (not edits/removes/hides).
+                if (($value['verb'] ?? 'add') !== 'add') {
+                    Log::debug('[FB AUTOMATION] Facebook comment skipped: verb is not add', [
+                        'verb' => $value['verb'] ?? null,
+                    ]);
+                    continue;
+                }
+
+                $commenterId = $value['from']['id'] ?? $value['sender_id'] ?? null;
+                $commenterName = $value['from']['name'] ?? $value['sender_name'] ?? null;
+
+                // Never react to the page's own comments (would loop on our public reply).
+                if ($commenterId !== null && (string) $commenterId === (string) ($entry['id'] ?? '')) {
+                    Log::debug('[FB AUTOMATION] Facebook comment skipped: own page comment');
+                    continue;
+                }
+
                 $commentData = [
                     'account_id'           => $entry['id'] ?? null,
                     'post_id'              => $value['post_id'] ?? null,
                     'comment_id'           => $value['comment_id'] ?? null,
-                    'commenter_id'         => $value['sender_id'] ?? null,
-                    'commenter_username'   => $value['sender_name'] ?? null,
-                    'commenter_name'       => $value['sender_name'] ?? null,
+                    'commenter_id'         => $commenterId,
+                    'commenter_username'   => $commenterName,
+                    'commenter_name'       => $commenterName,
                     'text'                 => $value['message'] ?? '',
                 ];
 

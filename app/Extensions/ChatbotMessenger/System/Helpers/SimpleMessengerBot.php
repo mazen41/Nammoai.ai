@@ -58,7 +58,6 @@ class SimpleMessengerBot
                 'recipient'   => $userId,
                 'http_status' => $httpCode,
                 'response'    => $response,
-                'token_hint'  => substr($this->pageAccessToken, 0, 8) . '...',
             ]);
             return false;
         }

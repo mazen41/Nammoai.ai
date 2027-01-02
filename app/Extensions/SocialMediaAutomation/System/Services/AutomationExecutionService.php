@@ -73,6 +73,20 @@ class AutomationExecutionService
             ]);
 
             if ($matched) {
+                // Dedupe: Meta retries webhook deliveries — one pending per comment.
+                $commentId = $payload['comment_id'] ?? null;
+                if ($commentId && PendingAutomation::query()
+                    ->where('automation_id', $automation->id)
+                    ->whereIn('status', ['pending', 'processing', 'completed'])
+                    ->where('comment_data->comment_id', $commentId)
+                    ->exists()) {
+                    Log::info('[FB AUTOMATION] Duplicate comment event skipped (pending exists)', [
+                        'automation_id' => $automation->id,
+                        'comment_id'    => $commentId,
+                    ]);
+                    continue;
+                }
+
                 $delay = max(0, $automation->delay_seconds);
 
                 PendingAutomation::query()->create([
@@ -282,56 +296,63 @@ class AutomationExecutionService
             'status'              => 'success',
         ]);
 
-        try {
-            $variables = $this->buildVariables($commenterData);
+        $variables = $this->buildVariables($commenterData);
+        $errors = [];
+        $attempted = 0;
+        $succeeded = 0;
 
-            // Send public reply if enabled
-            if ($automation->enable_public_replies && $automation->replies->isNotEmpty()) {
+        // Public reply and DM are decoupled: a Graph failure in one
+        // must never block the other.
+        if ($automation->enable_public_replies && $automation->replies->isNotEmpty()) {
+            $attempted++;
+            try {
                 $replyText = $automation->replies->random()->content;
                 $replyText = $this->substituteVariables($replyText, $variables);
-                Log::info('[FB AUTOMATION EXECUTE] Sending public reply', [
-                    'reply_length' => strlen($replyText),
-                    'reply_text' => $replyText,
-                    'comment_id' => $commenterData['comment_id'],
-                ]);
                 $this->sendPublicReplyForAutomation($automation, $commenterData['comment_id'] ?? '', $replyText);
+                $succeeded++;
                 Log::info('[FB AUTOMATION EXECUTE] Public reply sent successfully');
-            } else {
-                Log::info('[FB AUTOMATION EXECUTE] Public reply not enabled or no replies configured', [
-                    'enable_public_replies' => $automation->enable_public_replies,
-                    'replies_count' => $automation->replies->count(),
+            } catch (Throwable $e) {
+                $errors['public_reply'] = $e->getMessage();
+                Log::error('[FB AUTOMATION EXECUTE] Public reply failed (DM still attempted)', [
+                    'automation_id' => $automation->id,
+                    'error'         => $e->getMessage(),
                 ]);
             }
+        }
 
-            // Send DM actions
-            if ($automation->actions->isNotEmpty()) {
+        if ($automation->actions->isNotEmpty()) {
+            $attempted++;
+            try {
                 $processedActions = $this->processActionsWithVariables(
                     $automation->actions->toArray(),
                     $variables
                 );
-
                 $this->sendDmForAutomation($automation, $commenterData, $processedActions);
+                $succeeded++;
+                Log::info('[FB AUTOMATION EXECUTE] DM sent successfully');
+            } catch (Throwable $e) {
+                $errors['dm'] = $e->getMessage();
+                Log::error('[FB AUTOMATION EXECUTE] DM failed', [
+                    'automation_id' => $automation->id,
+                    'error'         => $e->getMessage(),
+                ]);
             }
+        }
 
-            $log->update([
-                'actions_executed' => $automation->actions->pluck('type')->toArray(),
-            ]);
+        $log->update([
+            'status'           => $errors === [] ? 'success' : ($succeeded > 0 ? 'partial' : 'failed'),
+            'error_message'    => $errors === [] ? null : json_encode($errors, JSON_UNESCAPED_UNICODE),
+            'actions_executed' => $automation->actions->pluck('type')->toArray(),
+        ]);
 
-            Log::info('[FB AUTOMATION] Execution completed', ['automation_id' => $automation->id]);
-        } catch (Throwable $e) {
-            Log::error('[FB AUTOMATION] Execution failed', [
-                'automation_id' => $automation->id,
-                'error'         => $e->getMessage(),
-                'file'          => $e->getFile(),
-                'line'          => $e->getLine(),
-            ]);
+        Log::info('[FB AUTOMATION] Execution completed', [
+            'automation_id' => $automation->id,
+            'attempted'     => $attempted,
+            'succeeded'     => $succeeded,
+        ]);
 
-            $log->update([
-                'status'        => 'failed',
-                'error_message' => $e->getMessage(),
-            ]);
-
-            throw $e;
+        if ($attempted > 0 && $succeeded === 0) {
+            throw new RuntimeException('Automation execution failed: ' . json_encode($errors, JSON_UNESCAPED_UNICODE));
         }
     }
 
