@@ -32,6 +32,7 @@ use App\Domains\Entity\Drivers\FreepikDriver;
 use App\Domains\Entity\Drivers\GammaAIDriver;
 use App\Domains\Entity\Drivers\Gemini;
 use App\Domains\Entity\Drivers\GoogleDriver;
+use App\Domains\Entity\Drivers\Groq;
 use App\Domains\Entity\Drivers\HeygenDriver;
 use App\Domains\Entity\Drivers\Klap;
 use App\Domains\Entity\Drivers\NovitaDriver;
