@@ -15,7 +15,9 @@ return [
     |
     */
 
-    'default' => 'pusher',
+    // Gracefully disable broadcasting when Pusher is not configured
+    // (empty keys previously caused repeated Pusher 404 error spam).
+    'default' => env('BROADCAST_DRIVER') ?: ((env('PUSHER_APP_KEY') && env('PUSHER_APP_SECRET') && env('PUSHER_APP_ID')) ? 'pusher' : 'null'),
 
     /*
     |--------------------------------------------------------------------------

@@ -24,7 +24,7 @@ class PostGenerationService
 
     public function __construct()
     {
-        $this->model = EntityEnum::GPT_5_MINI->value;
+        $this->model = EntityEnum::GROQ_GPT_OSS_120B->value;
     }
 
     protected array $industryKeywords = [
@@ -69,7 +69,7 @@ class PostGenerationService
     public function generatePost(SocialMediaAgent|Builder|Model $agent, array $options = []): array
     {
         try {
-            ApiHelper::setOpenAiKey();
+            ApiHelper::setGroqKey();
 
             $generationSettings = [
                 'tone'             => $options['tone'] ?? $agent->tone,
@@ -120,9 +120,9 @@ class PostGenerationService
             $prompt = $this->buildPrompt($agent, $options, $generationSettings);
 
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . ApiHelper::setOpenAiKey(),
+                'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
                 'Content-Type'  => 'application/json',
-            ])->timeout(60)->post('https://api.openai.com/v1/chat/completions', OpenAiParamHelper::sanitizeChatParams([
+            ])->timeout(60)->post('https://api.groq.com/openai/v1/chat/completions', OpenAiParamHelper::sanitizeChatParams([
                 'model'           => $this->model,
                 'messages'        => [
                     [
@@ -139,7 +139,7 @@ class PostGenerationService
             ]));
 
             if ($response->failed()) {
-                Log::error('PostGenerationService API Error: ' . $response->body());
+                Log::error('PostGenerationService API Error', ['status' => $response->status()]);
 
                 return [
                     'success' => false,
@@ -150,10 +150,14 @@ class PostGenerationService
             $content = $response->json('choices.0.message.content');
 
             if ($content) {
-                Entity::driver(EntityEnum::fromSlug($this->model))
-                    ->input($content)
-                    ->calculateCredit()
-                    ->decreaseCredit();
+                try {
+                    Entity::driver(EntityEnum::fromSlug($this->model))
+                        ->input($content)
+                        ->calculateCredit()
+                        ->decreaseCredit();
+                } catch (\Throwable $e) {
+                    Log::warning('PostGenerationService credit calculation skipped: ' . $e->getMessage());
+                }
             }
 
             $post = $this->parsePostContent($content, $agent, $generationSettings);
@@ -907,10 +911,10 @@ SYSTEM;
             $imagePrompt = "Create a visual description for a social media image that would accompany this post:\n\n{$imageSourceContent}\n\nDescribe an engaging, relevant image in 1-2 sentences. Focus on visual elements, colors, and composition.";
 
             $response = Http::withHeaders([
-                'Authorization' => 'Bearer ' . ApiHelper::setOpenAiKey(),
+                'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
                 'Content-Type'  => 'application/json',
-            ])->timeout(30)->post('https://api.openai.com/v1/chat/completions', OpenAiParamHelper::sanitizeChatParams([
-                'model'       => EntityEnum::GPT_5_MINI->value,
+            ])->timeout(30)->post('https://api.groq.com/openai/v1/chat/completions', OpenAiParamHelper::sanitizeChatParams([
+                'model'       => EntityEnum::GROQ_GPT_OSS_120B->value,
                 'messages'    => [
                     [
                         'role'    => 'user',

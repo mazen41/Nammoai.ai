@@ -115,7 +115,7 @@ class SallaWebhookController extends Controller
         $securityStrategy = $request->header('X-Salla-Security-Strategy');
 
         // Only signature strategy is supported
-        if ($securityStrategy !== 'signature') {
+        if (strtolower(trim((string) $securityStrategy)) !== 'signature') {
             Log::warning('Salla webhook unsupported security strategy', [
                 'security_strategy' => $securityStrategy,
             ]);
