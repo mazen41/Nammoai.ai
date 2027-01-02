@@ -25,7 +25,7 @@ class PlatformPermissionService
                 'webhook_supported'       => true,
             ],
             'facebook' => [
-                'scopes'                  => ['pages_messaging', 'pages_manage_metadata', 'pages_read_engagement'],
+                'scopes'                  => ['pages_messaging', 'pages_manage_metadata', 'pages_read_engagement', 'pages_manage_engagement'],
                 'dm_supported'            => true,
                 'comment_reply_supported' => true,
                 'notes'                   => 'Requires Facebook Page admin access.',

@@ -35,6 +35,7 @@ class Facebook extends BaseMetaHelper
             'client_id'     => $fb->config['app_id'],
             'redirect_uri'  => $fb->config['redirect_uri'],
             'scope'         => collect($fb->config['scopes'])->join(','),
+            'auth_type'     => 'rerequest',
         ], true);
 
         return redirect($authUri);

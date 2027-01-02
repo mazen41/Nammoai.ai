@@ -53,6 +53,7 @@ class FacebookController extends Controller
                 'pages_show_list',
                 'pages_read_user_content',
                 'pages_read_engagement',
+                'pages_manage_engagement',
                 'pages_messaging',
                 'pages_manage_metadata',
                 'read_insights',

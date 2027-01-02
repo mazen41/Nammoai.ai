@@ -92,7 +92,8 @@ class MessengerOAuthController extends Controller
             'response_type' => 'code',
             'client_id'     => $this->getAppId(),
             'redirect_uri'  => $this->redirectUri(),
-            'scope'         => 'pages_messaging,pages_read_engagement,pages_show_list,pages_manage_posts',
+            'scope'         => 'pages_messaging,pages_read_engagement,pages_manage_engagement,pages_show_list,pages_manage_posts',
+            'auth_type'     => 'rerequest',
             'state'         => $state,
         ];
 
