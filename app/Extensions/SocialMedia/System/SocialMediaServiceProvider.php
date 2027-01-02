@@ -180,7 +180,7 @@ class SocialMediaServiceProvider extends ServiceProvider implements UninstallExt
 
                         $router->get('', SocialMediaController::class)->name('index');
                         // Legacy Platforms page: canonical hub is Integrations & Channels.
-                        $router->get('platforms', fn () => redirect()->route('dashboard.user.integrations.index'))->name('platforms');
+                        $router->redirect('platforms', '/dashboard/user/integrations')->name('platforms');
                         $router->get('platforms/{platform}/disconnect', [SocialMediaPlatformController::class, 'disconnect'])->name('platforms.disconnect');
                         $router->post('campaign/generate', [SocialMediaCampaignController::class, 'generate'])->name('campaign.generate');
                         $router->any('image/get-status', ImageStatusController::class)->name('image.get.status');

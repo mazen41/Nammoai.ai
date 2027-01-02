@@ -150,7 +150,7 @@ Route::middleware(['auth', 'updateUserActivity'])
                 });
 
                 // Legacy singular Integration (WordPress) page: canonical hub is integrations.
-                Route::get('integration', fn () => redirect()->route('dashboard.user.integrations.index'))
+                Route::redirect('integration', '/dashboard/user/integrations')
                     ->name('integration.index');
                 Route::resource('integration', IntegrationController::class)->only(['edit', 'update']);
 
