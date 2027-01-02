@@ -100,8 +100,10 @@ class KnowledgeBase
             return ['content' => self::readableArabic((string) $row->content), 'score' => $score];
         })->sortByDesc('score');
 
-        $matched = $scored->filter(fn ($r) => $r['score'] > 0)->take($limit);
-        $picked = $matched->isNotEmpty() ? $matched : $scored->take($limit);
+        // Only inject trained content that actually matches the query.
+        // Injecting everything on no-match made greetings/product
+        // questions answer with an irrelevant shipping/returns dump.
+        $picked = $scored->filter(fn ($r) => $r['score'] > 0)->take($limit);
 
         return $picked->pluck('content')->values()->all();
     }
