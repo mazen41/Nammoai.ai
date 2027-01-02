@@ -47,6 +47,16 @@ class GroqGenerator extends OpenAIGenerator
             ->timeout(60)
             ->post('https://api.groq.com/openai/v1/chat/completions', $data);
 
+        // Daily quota (RPD) exhausted on primary model: fall back to smaller model.
+        if ($response->status() === 429 && ($data['model'] ?? null) !== 'openai/gpt-oss-20b') {
+            Log::warning('GroqGenerator: 429 on primary, falling back to gpt-oss-20b', ['model' => $data['model'] ?? null]);
+            $data['model'] = 'openai/gpt-oss-20b';
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
+                'Content-Type'  => 'application/json',
+            ])->timeout(60)->post('https://api.groq.com/openai/v1/chat/completions', $data);
+        }
+
         // Retry with backoff on rate-limit / transient server errors.
         for ($attempt = 0; $attempt < 2 && in_array($response->status(), [429, 500, 502, 503], true); $attempt++) {
             $retryAfter = (int) $response->header('Retry-After');

@@ -138,6 +138,22 @@ class PostGenerationService
                 'max_tokens'  => 1000,
             ]));
 
+            if ($response->status() === 429 && $this->model !== 'openai/gpt-oss-20b') {
+                $this->model = 'openai/gpt-oss-20b';
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
+                    'Content-Type'  => 'application/json',
+                ])->timeout(60)->post('https://api.groq.com/openai/v1/chat/completions', OpenAiParamHelper::sanitizeChatParams([
+                    'model' => $this->model,
+                    'messages' => [
+                        ['role' => 'system', 'content' => $this->getSystemPrompt($agent, $generationSettings)],
+                        ['role' => 'user', 'content' => $prompt],
+                    ],
+                    'temperature' => $this->getTemperature($agent->creativity),
+                    'max_tokens' => 1000,
+                ]));
+            }
+
             if ($response->failed()) {
                 Log::error('PostGenerationService API Error', ['status' => $response->status()]);
 

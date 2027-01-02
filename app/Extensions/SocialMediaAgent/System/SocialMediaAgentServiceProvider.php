@@ -65,7 +65,7 @@ class SocialMediaAgentServiceProvider extends ServiceProvider implements Extensi
             // Schedule tasks
             $this->app->booted(function () {
                 $schedule = $this->app->make(Schedule::class);
-                $schedule->command('social-media-agent:generate-posts')->everyTwoMinutes();
+                $schedule->command('social-media-agent:generate-posts')->hourly();
                 $schedule->command('social-media-agent:check-pending-images')->everyFiveMinutes();
                 $schedule->command('social-media-agent:check-pending-videos')->everyFiveMinutes();
                 $schedule->command('social-media-agent:post-metrics-analyzer')->cron('10 1 */3 * *');
