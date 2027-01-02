@@ -57,6 +57,9 @@
                             <x-tabler-arrow-up-right class="ms-0.5 inline size-[18px] align-text-top opacity-0 transition group-hover/title:opacity-100" />
                         </a>
                     </h5>
+                    @if (!empty($product['price']))
+                        <p class="mb-1 text-sm font-semibold">{{ $product['price'] }}</p>
+                    @endif
 
                     {{-- @php
                         $words = preg_split('/\s+/', trim($product['description']));

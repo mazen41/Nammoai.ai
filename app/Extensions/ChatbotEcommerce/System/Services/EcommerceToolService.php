@@ -291,7 +291,7 @@ class EcommerceToolService
 
                     return [
                         'ai_content' => $noExactMatch
-                            ? "I couldn't find an exact match, but here are some products you might like!"
+                            ? "لم أجد تطابقًا دقيقًا، لكن هذه منتجات من المتجر قد تعجبك:\n" . $this->productsToText($products)
                             : $this->productsToText($products),
                         'ui' => strval($shopifyToolHandler->parseProducts($products)),
                     ];
@@ -346,7 +346,7 @@ class EcommerceToolService
 
                     return [
                         'ai_content' => $noExactMatch
-                            ? "I couldn't find an exact match, but here are some products you might like!"
+                            ? "لم أجد تطابقًا دقيقًا، لكن هذه منتجات من المتجر قد تعجبك:\n" . $this->productsToText($products)
                             : $this->productsToText($products),
                         'ui' => strval($wooToolHandler->parseProducts($products)),
                     ];
@@ -413,7 +413,7 @@ class EcommerceToolService
 
                     return [
                         'ai_content' => $noExactMatch
-                            ? "I couldn't find an exact match, but here are some products you might like!"
+                            ? "لم أجد تطابقًا دقيقًا، لكن هذه منتجات من المتجر قد تعجبك:\n" . $this->productsToText($products)
                             : $this->productsToText($products),
                         'ui' => strval($sallaToolHandler->parseProducts($products)),
                     ];
@@ -487,7 +487,18 @@ class EcommerceToolService
             return '';
         }
 
-        return $query;
+        // Store product names are often Arabic while the model may send an
+        // English query (dress/pants) which Salla matches literally -> 0.
+        $map = [
+            'dress' => 'فستان', 'dresses' => 'فستان',
+            'pants' => 'بنطلون', 'trousers' => 'بنطلون', 'jeans' => 'بنطلون',
+            'blouse' => 'بلوزة', 'shirt' => 'قميص', 'jacket' => 'جاكيت',
+            'skirt' => 'تنورة', 'shoes' => 'حذاء', 'bag' => 'شنطة',
+        ];
+        $words = preg_split('/\s+/', trim($query)) ?: [];
+        $words = array_map(fn ($w) => $map[mb_strtolower($w)] ?? $w, $words);
+
+        return implode(' ', $words);
     }
 
     /**
@@ -501,9 +512,19 @@ class EcommerceToolService
             return 'No products were found.';
         }
 
-        $count = count($products);
+        $lines = ['وجدت لك ' . count($products) . ' منتجًا من المتجر:'];
+        foreach ($products as $product) {
+            $line = '- ' . ($product['title'] ?? 'منتج');
+            if (! empty($product['price'])) {
+                $line .= ' — السعر: ' . $product['price'];
+            }
+            if (! empty($product['url'])) {
+                $line .= ' — ' . $product['url'];
+            }
+            $lines[] = $line;
+        }
 
-        return "I found {$count} product" . ($count > 1 ? 's' : '') . ' for you. Take a look!';
+        return implode("\n", $lines);
     }
 
     /**
