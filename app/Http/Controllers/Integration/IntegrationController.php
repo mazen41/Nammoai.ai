@@ -73,7 +73,7 @@ class IntegrationController extends Controller
             'credentials' => $class::form($request->all()),
         ]);
 
-        return redirect()->route('dashboard.user.integration.index')->with('success', 'Integration updated successfully');
+        return redirect()->route('dashboard.user.integrations.index')->with('success', 'Integration updated successfully');
     }
 
     public function workbook(UserIntegration $userIntegration, UserOpenai $userOpenai)

@@ -177,7 +177,7 @@
                         </ul>
                         <a
                             class="mt-2 inline-flex items-center gap-1 font-medium text-red-800 underline"
-                            href="{{ route('dashboard.user.social-media.platforms') }}"
+                            href="{{ route('dashboard.user.integrations.index') }}"
                         >
                             <x-tabler-external-link class="size-3" />
                             {{ __('Grant Permissions') }}
@@ -204,7 +204,7 @@
                 {{ __('No connected accounts found.') }}
                 <a
                     class="text-primary underline"
-                    href="{{ route('dashboard.user.social-media.platforms') }}"
+                    href="{{ route('dashboard.user.integrations.index') }}"
                 >
                     {{ __('Connect an account') }}
                 </a>

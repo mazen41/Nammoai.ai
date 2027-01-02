@@ -136,7 +136,7 @@ class FacebookController extends Controller
         $selection = $this->pendingPageSelection();
 
         if (! $selection) {
-            return redirect()->route('dashboard.user.social-media.platforms')
+            return redirect()->route('dashboard.user.integrations.index')
                 ->with([
                     'type'    => 'error',
                     'message' => 'Something went wrong, please try again.',
@@ -154,7 +154,7 @@ class FacebookController extends Controller
 
         return view('social-media::oauth.facebook-select-page', [
             'pages'      => $pages,
-            'back_route' => $selection['back_route'] ?? 'dashboard.user.social-media.platforms',
+            'back_route' => $selection['back_route'] ?? 'dashboard.user.integrations.index',
         ]);
     }
 
@@ -163,7 +163,7 @@ class FacebookController extends Controller
         $selection = $this->pendingPageSelection();
 
         if (! $selection) {
-            return redirect()->route('dashboard.user.social-media.platforms')
+            return redirect()->route('dashboard.user.integrations.index')
                 ->with([
                     'type'    => 'error',
                     'message' => 'Something went wrong, please try again.',
@@ -188,7 +188,7 @@ class FacebookController extends Controller
         session()->forget($this->pageSelectionSessionKey());
         Cache::forget($this->cacheKey());
 
-        return redirect()->route($selection['back_route'] ?? 'dashboard.user.social-media.platforms')
+        return redirect()->route($selection['back_route'] ?? 'dashboard.user.integrations.index')
             ->with([
                 'type'    => 'success',
                 'message' => trans('Facebook account connected successfully.'),

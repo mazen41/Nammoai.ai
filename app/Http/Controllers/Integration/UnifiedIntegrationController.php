@@ -29,14 +29,11 @@ class UnifiedIntegrationController extends Controller
             ->get()
             ->groupBy('platform');
 
-        // Merge any accounts from 'facebook' into 'messenger' so Facebook & Messenger are unified
-        if ($connectedAccounts->has('facebook')) {
-            $fbAccounts = $connectedAccounts->get('facebook');
-            if ($connectedAccounts->has('messenger')) {
-                $connectedAccounts->put('messenger', $connectedAccounts->get('messenger')->merge($fbAccounts));
-            } else {
-                $connectedAccounts->put('messenger', $fbAccounts);
-            }
+        // Facebook publishing and Messenger are separate cards; do not merge.
+        // Normalize legacy connected_accounts keys to card keys.
+        if ($connectedAccounts->has('youtube-shorts')) {
+            $connectedAccounts->put('youtube_shorts', $connectedAccounts->get('youtube_shorts', collect())->merge($connectedAccounts->get('youtube-shorts')));
+            $connectedAccounts->forget('youtube-shorts');
         }
 
         // 2. Also check SocialMediaPlatform table for connected social accounts and merge if not present in connected_accounts
@@ -46,10 +43,13 @@ class UnifiedIntegrationController extends Controller
                 ->get();
 
             foreach ($socialPlatforms as $sp) {
-                $platformKey = (string) $sp->platform;
-                if ($platformKey === 'facebook') {
-                    $platformKey = 'messenger';
-                }
+                // Map publishing platform values to canonical card keys.
+                // Instagram publishing is distinct from Instagram DM ('instagram').
+                $platformKey = match ((string) $sp->platform) {
+                    'instagram'      => 'instagram_publishing',
+                    'youtube-shorts' => 'youtube_shorts',
+                    default          => (string) $sp->platform,
+                };
 
                 $creds = $sp->credentials ?? [];
                 $name = $creds['name'] ?? $creds['username'] ?? ($sp->username() !== 'John Doe' ? $sp->username() : '');
@@ -59,7 +59,9 @@ class UnifiedIntegrationController extends Controller
                 $isExpired = $sp->expires_at && $sp->expires_at->lt(now());
                 $status = ($sp->isConnected() && ! $isExpired) ? 'connected' : 'expired';
 
-                if (! $connectedAccounts->has($platformKey) || $connectedAccounts->get($platformKey)->isEmpty()) {
+                $existing = $connectedAccounts->get($platformKey, collect());
+                $onlyVirtual = $existing->isNotEmpty() && $existing->every(fn ($a) => ($a->source ?? null) === 'social_media_platform');
+                if ($existing->isEmpty() || ($onlyVirtual && ! $existing->contains(fn ($a) => (int) $a->id === (int) $sp->id))) {
                     $virtualAccount = new ConnectedAccount();
                     $virtualAccount->forceFill([
                         'user_id'            => $sp->user_id,
@@ -72,6 +74,7 @@ class UnifiedIntegrationController extends Controller
                         'connected_at'       => $sp->connected_at,
                     ]);
                     $virtualAccount->id = $sp->id;
+                    $virtualAccount->source = 'social_media_platform';
                     $virtualAccount->disconnect_url = route('dashboard.user.integrations.disconnect', $sp->id);
 
                     if (! $connectedAccounts->has($platformKey)) {
@@ -191,6 +194,14 @@ class UnifiedIntegrationController extends Controller
         $user = Auth::user();
         $platform = $request->input('platform');
         $id = $account ?: $request->input('account_id') ?: $request->input('id');
+        // Card key -> ext_social_media_platforms.platform value.
+        $extPlatform = match ($platform) {
+            'instagram_publishing' => 'instagram',
+            'youtube_shorts'       => 'youtube-shorts',
+            default                => $platform,
+        };
+        $isPublishingCard = in_array($platform, ['facebook', 'instagram_publishing', 'youtube_shorts'], true);
+        $isSocialCard = in_array($platform, ['facebook', 'instagram_publishing', 'youtube_shorts', 'tiktok', 'youtube', 'x', 'linkedin'], true);
 
         \Log::info('[DISCONNECT] Request received', [
             'id' => $id,
@@ -200,7 +211,7 @@ class UnifiedIntegrationController extends Controller
         ]);
 
         // 1. If platform is Salla OR id is a Salla connection
-        if ($platform === 'salla' || (class_exists(\App\Models\SallaConnection::class) && \App\Models\SallaConnection::where('user_id', $user->id)->where('id', $id)->exists())) {
+        if ($platform === 'salla' || (! $platform && class_exists(\App\Models\SallaConnection::class) && \App\Models\SallaConnection::where('user_id', $user->id)->where('id', $id)->exists())) {
             if (class_exists(\App\Models\SallaConnection::class)) {
                 $sallaQ = \App\Models\SallaConnection::where('user_id', $user->id);
                 if ($id) {
@@ -244,14 +255,17 @@ class UnifiedIntegrationController extends Controller
 
         // 3. Check ext_social_media_platforms (Instagram, TikTok, X, YouTube, LinkedIn)
         $deletedFromSocial = false;
-        if (class_exists(\App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::class)) {
+        // Only social/publishing cards live in ext_social_media_platforms;
+        // messaging cards (messenger/instagram DM/whatsapp) must not delete
+        // a publishing row whose id happens to collide.
+        if (($isSocialCard || ! $platform) && class_exists(\App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::class)) {
             $sp = null;
             if ($id) {
                 // Use where('id', $id) instead of find($id) to avoid query builder conflicts
-                $sp = \App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::where('user_id', $user->id)->where('id', $id)->first();
+                $sp = \App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::where('user_id', $user->id)->where('id', $id)->when($platform, fn ($q) => $q->where('platform', $extPlatform))->first();
             }
             if (! $sp && $platform) {
-                $sp = \App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::where('user_id', $user->id)->where('platform', $platform)->first();
+                $sp = \App\Extensions\SocialMedia\System\Models\SocialMediaPlatform::where('user_id', $user->id)->where('platform', $extPlatform)->first();
             }
             if ($sp) {
                 $deletedPlatform = (string) $sp->platform;
@@ -260,22 +274,28 @@ class UnifiedIntegrationController extends Controller
 
                 \Log::info('[DISCONNECT] Deleted from ext_social_media_platforms', ['id' => $sp->id, 'platform' => $deletedPlatform]);
 
-                // Also update connected_accounts if present
+                // Also update connected_accounts if present, except publishing
+                // cards whose platform value is shared with messaging accounts
+                // (facebook/instagram) or differs (youtube-shorts).
+                if (! $isPublishingCard) {
                 ConnectedAccount::where('user_id', $user->id)->where('platform', $deletedPlatform)->update([
                     'connection_status' => 'disconnected',
                     'access_token' => null,
                     'refresh_token' => null,
                 ]);
+                }
             } else {
                 // Fallback: direct DB delete if Eloquent model lookup fails
                 $directDeleted = \DB::table('ext_social_media_platforms')
                     ->where('user_id', $user->id)
-                    ->where(function ($q) use ($id, $platform) {
+                    ->where(function ($q) use ($id, $platform, $extPlatform) {
                         if ($id) {
                             $q->where('id', $id);
-                        }
-                        if ($platform) {
-                            $q->orWhere('platform', $platform);
+                            if ($platform) {
+                                $q->where('platform', $extPlatform);
+                            }
+                        } elseif ($platform) {
+                            $q->where('platform', $extPlatform);
                         }
                     })
                     ->delete();
@@ -284,7 +304,7 @@ class UnifiedIntegrationController extends Controller
                     $deletedFromSocial = true;
                     \Log::info('[DISCONNECT] Fallback DB delete from ext_social_media_platforms', ['id' => $id, 'platform' => $platform, 'rows' => $directDeleted]);
 
-                    if ($platform) {
+                    if ($platform && ! $isPublishingCard) {
                         ConnectedAccount::where('user_id', $user->id)->where('platform', $platform)->update([
                             'connection_status' => 'disconnected',
                             'access_token' => null,
@@ -295,7 +315,15 @@ class UnifiedIntegrationController extends Controller
             }
         }
 
-        // 4. Check connected_accounts
+        // 4. Check connected_accounts (skip for publishing cards already
+        // removed above: ids collide across tables and messaging accounts
+        // sharing the platform value must stay connected).
+        if ($isPublishingCard && $deletedFromSocial) {
+            return back()->with([
+                'type'    => 'success',
+                'message' => trans('Account disconnected successfully.'),
+            ]);
+        }
         $ca = null;
         if ($id) {
             $ca = ConnectedAccount::where('user_id', $user->id)->where('id', $id)->first();
@@ -349,6 +377,8 @@ class UnifiedIntegrationController extends Controller
             'tiktok'          => 'TikTok',
             'youtube'         => 'YouTube',
             'youtube_shorts'  => 'YouTube Shorts',
+            'youtube-shorts'  => 'YouTube Shorts',
+            'instagram_publishing' => 'Instagram Publishing',
             'woocommerce'     => 'WooCommerce',
             'salla'           => 'Salla',
             'messenger'       => 'Facebook Messenger',
@@ -378,114 +408,147 @@ class UnifiedIntegrationController extends Controller
 
         return [
             'whatsapp_cloud' => [
-                'name'         => 'WhatsApp Business',
-                'badge'        => 'Meta Cloud API',
+                'name'         => __('WhatsApp Business'),
+                'badge'        => __('Meta Cloud API'),
                 'category'     => 'messaging',
                 'icon'         => 'whatsapp',
                 'connect_route' => 'dashboard.user.integrations.whatsapp-cloud.connect',
                 'connect_url'  => \Route::has('dashboard.user.integrations.whatsapp-cloud.connect') ? route('dashboard.user.integrations.whatsapp-cloud.connect') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect official WhatsApp Business Cloud API in 1-click for AI customer support and automated messaging.',
+                'description'  => __('Connect official WhatsApp Business Cloud API in 1-click for AI customer support and automated messaging.'),
             ],
             'messenger' => [
-                'name'         => 'Facebook & Messenger',
-                'badge'        => 'Pages & AI Reply',
+                'name'         => __('Messenger'),
+                'badge'        => __('Pages & AI Reply'),
                 'category'     => 'messaging',
                 'icon'         => 'facebook-messenger',
                 'connect_route' => 'dashboard.user.integrations.messenger.connect',
                 'connect_url'  => \Route::has('dashboard.user.integrations.messenger.connect') ? route('dashboard.user.integrations.messenger.connect') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect Facebook Pages to automate Messenger replies, post comments, and 24/7 AI customer care.',
+                'description'  => __('Connect Facebook Pages to automate Messenger replies, post comments, and 24/7 AI customer care.'),
             ],
             'instagram' => [
-                'name'         => 'Instagram Direct & Comments',
-                'badge'        => 'DMs & Reels',
+                'name'         => __('Instagram Direct & Comments'),
+                'badge'        => __('DMs & Reels'),
                 'category'     => 'messaging',
                 'icon'         => 'instagram',
                 'connect_route' => 'dashboard.user.integrations.instagram.connect',
                 'connect_url'  => \Route::has('dashboard.user.integrations.instagram.connect') ? route('dashboard.user.integrations.instagram.connect') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect Instagram Business accounts to automate direct messages and reply to post & reel comments.',
+                'description'  => __('Connect Instagram Business accounts to automate direct messages and reply to post & reel comments.'),
             ],
             'salla' => [
-                'name'         => 'Salla (سلة)',
-                'badge'        => 'E-Commerce',
+                'name'         => __('Salla (سلة)'),
+                'badge'        => __('E-Commerce'),
                 'category'     => 'stores',
                 'icon'         => 'salla',
                 'connect_route' => 'dashboard.user.salla.connect',
                 'connect_url'  => \Route::has('dashboard.user.salla.connect') ? route('dashboard.user.salla.connect') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect your Salla store via official OAuth to sync products, inventory, and real-time order tracking.',
+                'description'  => __('Connect your Salla store via official OAuth to sync products, inventory, and real-time order tracking.'),
             ],
             'shopify' => [
-                'name'         => 'Shopify',
-                'badge'        => 'E-Commerce',
+                'name'         => __('Shopify'),
+                'badge'        => __('E-Commerce'),
                 'category'     => 'stores',
                 'icon'         => 'shopify',
                 'connect_route' => 'dashboard.user.chatbots.index',
                 'connect_url'  => \Route::has('dashboard.user.chatbots.index') ? route('dashboard.user.chatbots.index') : '#',
                 'oauth'        => false,
                 'enabled'      => true,
-                'description'  => 'Connect your Shopify store via Storefront/Admin API to enable product search, prices, and cart checkout.',
+                'description'  => __('Connect your Shopify store via Storefront/Admin API to enable product search, prices, and cart checkout.'),
             ],
             'woocommerce' => [
-                'name'         => 'WooCommerce',
-                'badge'        => 'E-Commerce',
+                'name'         => __('WooCommerce'),
+                'badge'        => __('E-Commerce'),
                 'category'     => 'stores',
                 'icon'         => 'woocommerce',
-                'connect_route' => 'dashboard.user.integration.index',
-                'connect_url'  => \Route::has('dashboard.user.integration.index') ? route('dashboard.user.integration.index') : '#',
+                'connect_route' => 'dashboard.user.integrations.index',
+                'connect_url'  => \Route::has('dashboard.user.integrations.index') ? route('dashboard.user.integrations.index') : '#' . '#platform-woocommerce',
                 'oauth'        => false,
                 'enabled'      => true,
-                'description'  => 'Integrate your WooCommerce store via REST API for automated product queries, orders, and AI shopping.',
+                'description'  => __('Integrate your WooCommerce store via REST API for automated product queries, orders, and AI shopping.'),
+            ],
+            'facebook' => [
+                'name'         => __('Facebook Publishing'),
+                'badge'        => __('Pages & Publishing'),
+                'category'     => 'social',
+                'icon'         => 'facebook',
+                'connect_route' => 'social-media.oauth.connect.facebook',
+                'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.facebook') ? route('social-media.oauth.connect.facebook') : '#',
+                'oauth'        => true,
+                'enabled'      => true,
+                'description'  => __('Connect a Facebook Page to publish posts and schedule content from the social media suite.'),
+            ],
+            'instagram_publishing' => [
+                'name'         => __('Instagram Publishing'),
+                'badge'        => __('Posts & Reels'),
+                'category'     => 'social',
+                'icon'         => 'instagram',
+                'connect_route' => 'social-media.oauth.connect.instagram',
+                'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.instagram') ? route('social-media.oauth.connect.instagram') : '#',
+                'oauth'        => true,
+                'enabled'      => true,
+                'description'  => __('Connect Instagram to publish posts and reels from the social media suite. Separate from Instagram direct messages.'),
             ],
             'tiktok' => [
-                'name'         => 'TikTok',
-                'badge'        => 'Social Media',
+                'name'         => __('TikTok'),
+                'badge'        => __('Social Media'),
                 'category'     => 'social',
                 'icon'         => 'tiktok',
                 'connect_route' => 'social-media.oauth.connect.tiktok',
                 'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.tiktok') ? route('social-media.oauth.connect.tiktok') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect your TikTok account to publish videos, shorts, and analyze audience growth.',
+                'description'  => __('Connect your TikTok account to publish videos, shorts, and analyze audience growth.'),
             ],
             'youtube' => [
-                'name'         => 'YouTube & Shorts',
-                'badge'        => 'Social Media',
+                'name'         => __('YouTube'),
+                'badge'        => __('Social Media'),
                 'category'     => 'social',
                 'icon'         => 'youtube',
                 'connect_route' => 'social-media.oauth.connect.youtube',
                 'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.youtube') ? route('social-media.oauth.connect.youtube') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect YouTube channel to manage video uploads, shorts, titles, and channel performance.',
+                'description'  => __('Connect YouTube channel to manage video uploads, titles, and channel performance.'),
+            ],
+            'youtube_shorts' => [
+                'name'         => __('YouTube Shorts'),
+                'badge'        => __('Social Media'),
+                'category'     => 'social',
+                'icon'         => 'youtube-shorts',
+                'connect_route' => 'social-media.oauth.connect.youtube-shorts',
+                'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.youtube-shorts') ? route('social-media.oauth.connect.youtube-shorts') : '#',
+                'oauth'        => true,
+                'enabled'      => true,
+                'description'  => __('Connect YouTube Shorts to publish short-form vertical videos.'),
             ],
             'x' => [
-                'name'         => 'X (Twitter)',
-                'badge'        => 'Social Media',
+                'name'         => __('X (Twitter)'),
+                'badge'        => __('Social Media'),
                 'category'     => 'social',
                 'icon'         => 'x',
                 'connect_route' => 'social-media.oauth.connect.x',
                 'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.x') ? route('social-media.oauth.connect.x') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect your X account to schedule tweets, threads, and track post performance.',
+                'description'  => __('Connect your X account to schedule tweets, threads, and track post performance.'),
             ],
             'linkedin' => [
-                'name'         => 'LinkedIn',
-                'badge'        => 'Social Media',
+                'name'         => __('LinkedIn'),
+                'badge'        => __('Social Media'),
                 'category'     => 'social',
                 'icon'         => 'linkedin',
                 'connect_route' => 'social-media.oauth.connect.linkedin',
                 'connect_url'  => $hasSocialMedia && \Route::has('social-media.oauth.connect.linkedin') ? route('social-media.oauth.connect.linkedin') : '#',
                 'oauth'        => true,
                 'enabled'      => true,
-                'description'  => 'Connect your LinkedIn personal profile or company pages to publish updates and articles.',
+                'description'  => __('Connect your LinkedIn personal profile or company pages to publish updates and articles.'),
             ],
         ];
     }

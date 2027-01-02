@@ -1523,21 +1523,21 @@ class MenuService
             'ext_social_media_platform' => [
                 'parent_key'       => 'ext_social_media_dropdown',
                 'key'              => 'ext_social_media_platform',
-                'route'            => 'dashboard.user.social-media.platforms',
+                'route'            => 'dashboard.user.integrations.index',
                 'label'            => __('Platforms'),
                 'data-name'        => null,
                 'icon'             => null,
                 'svg'              => null,
                 'order'            => 3,
-                'is_active'        => true,
+                'is_active'        => false, // Duplicate of Integrations & Channels hub
                 'params'           => [],
                 'type'             => 'item',
                 'extension'        => true,
                 'active_condition' => [
-                    'dashboard.user.social-media.platforms',
-                    'dashboard.user.social-media.platforms.*',
+                    'dashboard.user.integrations.index',
+                    'dashboard.user.integrations.*',
                 ],
-                'show_condition' => Route::has('dashboard.user.social-media.platforms'),
+                'show_condition' => false, // Duplicate of Integrations & Channels hub
             ],
             'ext_social_media_post' => [
                 'parent_key'       => 'ext_social_media_dropdown',
@@ -2720,7 +2720,7 @@ class MenuService
                 'key'              => 'integration',
                 'route'            => 'dashboard.user.integrations.index',
                 'route_slug'       => null,
-                'label'            => 'Connected Accounts',
+                'label'            => 'Integrations & Channels',
                 'data-name'        => Introduction::INTEGRATION,
                 'icon'             => 'tabler-webhook',
                 'svg'              => null,

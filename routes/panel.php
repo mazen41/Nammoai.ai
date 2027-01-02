@@ -149,7 +149,10 @@ Route::middleware(['auth', 'updateUserActivity'])
                     Route::post('share/{userIntegration}/image/{userOpenai}', 'storeImage')->name('share.image');
                 });
 
-                Route::resource('integration', IntegrationController::class)->only(['index', 'edit', 'update']);
+                // Legacy singular Integration (WordPress) page: canonical hub is integrations.
+                Route::get('integration', fn () => redirect()->route('dashboard.user.integrations.index'))
+                    ->name('integration.index');
+                Route::resource('integration', IntegrationController::class)->only(['edit', 'update']);
 
                 // Unified Integrations Hub
                 Route::group([

@@ -13,7 +13,7 @@
 
             <a
                 class="group flex grow flex-col gap-1 border-b pb-4 text-heading-foreground transition-all md:border-b-0 md:border-e md:pb-0 md:pe-3 xl:px-10"
-                href="{{ route('dashboard.user.social-media.platforms') }}"
+                href="{{ route('dashboard.user.integrations.index') }}"
             >
                 <span class="group-hover:text-primary group-hover:underline">
                     {{ __('Total Accounts') }}
@@ -27,7 +27,7 @@
 
             <a
                 class="group flex grow flex-col gap-1 border-b pb-4 text-heading-foreground transition-all md:border-b-0 md:border-e md:px-3 md:pb-0 xl:px-10"
-                href="{{ route('dashboard.user.social-media.platforms', ['active' => 'on']) }}"
+                href="{{ route('dashboard.user.integrations.index') }}"
             >
                 <span class="group-hover:text-primary group-hover:underline">
                     {{ __('Active Accounts') }}
@@ -45,7 +45,7 @@
 
             <a
                 class="group flex grow flex-col gap-1 pb-4 text-heading-foreground transition-all md:px-3 md:pb-0 xl:px-10"
-                href="{{ route('dashboard.user.social-media.platforms', ['inactive' => 'on']) }}"
+                href="{{ route('dashboard.user.integrations.index') }}"
             >
                 <span class="group-hover:text-primary group-hover:underline">
                     {{ __('Inactive Accounts') }}

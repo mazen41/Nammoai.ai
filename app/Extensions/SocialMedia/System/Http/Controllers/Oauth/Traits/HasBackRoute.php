@@ -21,6 +21,6 @@ trait HasBackRoute
             return 'dashboard.user.social-media.agent.accounts';
         }
 
-        return 'dashboard.user.social-media.platforms';
+        return 'dashboard.user.integrations.index';
     }
 }

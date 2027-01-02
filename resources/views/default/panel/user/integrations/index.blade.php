@@ -26,7 +26,7 @@
                 </div>
                 <div>
                     <span class="text-xs font-medium text-foreground/60">@lang('Messaging & Auto-Reply')</span>
-                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">3 <span class="text-xs font-normal text-foreground/50">@lang('Channels')</span></div>
+                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">{{ collect($platforms)->where('category', 'messaging')->count() }} <span class="text-xs font-normal text-foreground/50">@lang('Channels')</span></div>
                 </div>
             </div>
         </x-card>
@@ -38,7 +38,7 @@
                 </div>
                 <div>
                     <span class="text-xs font-medium text-foreground/60">@lang('E-Commerce Stores')</span>
-                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">3 <span class="text-xs font-normal text-foreground/50">@lang('Platforms')</span></div>
+                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">{{ collect($platforms)->where('category', 'stores')->count() }} <span class="text-xs font-normal text-foreground/50">@lang('Platforms')</span></div>
                 </div>
             </div>
         </x-card>
@@ -50,7 +50,7 @@
                 </div>
                 <div>
                     <span class="text-xs font-medium text-foreground/60">@lang('Social Networks')</span>
-                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">4 <span class="text-xs font-normal text-foreground/50">@lang('Networks')</span></div>
+                    <div class="text-2xl font-bold text-heading-foreground mt-0.5">{{ collect($platforms)->where('category', 'social')->count() }} <span class="text-xs font-normal text-foreground/50">@lang('Networks')</span></div>
                 </div>
             </div>
         </x-card>
@@ -115,6 +115,7 @@
                 $iconName = $platform['icon'] ?? $platformKey;
             @endphp
             <div
+                id="platform-{{ $platformKey }}"
                 x-show="(activeTab === 'all' || activeTab === '{{ $category }}') && ('{{ strtolower($platform['name']) }}'.includes(search.toLowerCase()) || search === '')"
                 x-transition:enter="transition ease-out duration-200"
                 x-transition:enter-start="opacity-0 translate-y-1"

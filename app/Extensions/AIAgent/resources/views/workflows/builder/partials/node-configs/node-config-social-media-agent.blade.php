@@ -312,10 +312,10 @@
                         <div class="flex items-center gap-2 rounded-lg border border-dashed border-border px-3 py-2.5 text-[11px] text-foreground/50">
                             <x-tabler-social class="size-3.5 shrink-0" />
                             <span>{{ __('No connected accounts.') }}</span>
-                            @if(\Illuminate\Support\Facades\Route::has('dashboard.user.social-media.platforms'))
+                            @if(\Illuminate\Support\Facades\Route::has('dashboard.user.integrations.index'))
                             <a
                                 class="ms-auto text-primary hover:underline"
-                                href="{{ route('dashboard.user.social-media.platforms') }}"
+                                href="{{ route('dashboard.user.integrations.index') }}"
                                 target="_blank"
                             >{{ __('Connect account') }}</a>
                             @endif

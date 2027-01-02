@@ -8,7 +8,7 @@
 
 @section('titlebar_actions')
     <x-button
-        href="{{ route('dashboard.user.social-media.platforms') }}"
+        href="{{ route('dashboard.user.integrations.index') }}"
         variant="ghost-shadow"
     >
         @lang('Connect Accounts')

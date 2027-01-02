@@ -98,7 +98,7 @@
 
                 <a
                     class="absolute inset-0 z-10"
-                    href="{{ route('dashboard.user.social-media.platforms') }}"
+                    href="{{ route('dashboard.user.integrations.index') }}"
                 ></a>
             </x-card>
         @endforeach
