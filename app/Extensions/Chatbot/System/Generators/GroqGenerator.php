@@ -47,10 +47,10 @@ class GroqGenerator extends OpenAIGenerator
             ->timeout(60)
             ->post('https://api.groq.com/openai/v1/chat/completions', $data);
 
-        // One retry with backoff on rate-limit / transient server errors.
-        if (in_array($response->status(), [429, 500, 502, 503], true)) {
+        // Retry with backoff on rate-limit / transient server errors.
+        for ($attempt = 0; $attempt < 2 && in_array($response->status(), [429, 500, 502, 503], true); $attempt++) {
             $retryAfter = (int) $response->header('Retry-After');
-            sleep(max(1, min($retryAfter ?: 2, 5)));
+            sleep(max(2, min($retryAfter ?: (3 * ($attempt + 1)), 20)));
             $response = Http::withHeaders([
                 'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
                 'Content-Type'  => 'application/json',

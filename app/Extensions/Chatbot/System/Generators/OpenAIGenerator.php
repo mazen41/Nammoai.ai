@@ -163,6 +163,14 @@ class OpenAIGenerator extends Generator
                     }
                 }
 
+                if ($text === '') {
+                    // Streamed final pass came back empty (e.g. provider
+                    // rate-limit error body): retry once non-streaming.
+                    unset($body['stream'], $body['stream_options']);
+                    $retry = $this->chat($body);
+                    $text = (string) ($retry->json('choices.0.message.content') ?? '');
+                }
+
                 $aiText = $text ?: (implode(' ', array_column($ecommerceToolResults, 'content')) ?: 'Sorry, I can\'t answer that.');
 
                 return $ecommerceUi !== null ? '<p>' . e($aiText) . '</p><!--ECOMMERCE_UI-->' . $ecommerceUi : $aiText;

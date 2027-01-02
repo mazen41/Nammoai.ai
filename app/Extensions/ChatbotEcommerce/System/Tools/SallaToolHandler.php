@@ -46,7 +46,7 @@ class SallaToolHandler
     private function getProducts(string $query = '', string $orderby = 'date', string $order = 'desc', $categoryId = null): array
     {
         $params = [
-            'per_page' => 20,
+            'per_page' => 5,
         ];
 
         if (!empty($query)) {
