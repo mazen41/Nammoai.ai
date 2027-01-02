@@ -32,7 +32,7 @@ class GroqGenerator extends OpenAIGenerator
         $result = parent::generate();
 
         if ($this->lastStatus >= 400 && str_starts_with($result, 'Sorry')) {
-            return 'عذرًا، تعذّر الرد الآن بسبب مشكلة في مزوّد الذكاء الاصطناعي (Groq، رمز الخطأ ' . $this->lastStatus . '). يرجى المحاولة لاحقًا.';
+            return 'عذرًا، تعذّر الرد الآن. يرجى المحاولة مرة أخرى بعد لحظات.';
         }
 
         return $result;
@@ -46,6 +46,18 @@ class GroqGenerator extends OpenAIGenerator
         ])
             ->timeout(60)
             ->post('https://api.groq.com/openai/v1/chat/completions', $data);
+
+        // One retry with backoff on rate-limit / transient server errors.
+        if (in_array($response->status(), [429, 500, 502, 503], true)) {
+            $retryAfter = (int) $response->header('Retry-After');
+            sleep(max(1, min($retryAfter ?: 2, 5)));
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . ApiHelper::setGroqKey(),
+                'Content-Type'  => 'application/json',
+            ])
+                ->timeout(60)
+                ->post('https://api.groq.com/openai/v1/chat/completions', $data);
+        }
 
         $this->lastStatus = $response->status();
 
@@ -85,7 +97,7 @@ class GroqGenerator extends OpenAIGenerator
             $text = mb_substr(implode("\n---\n", $context), 0, 6000);
             $histories[] = [
                 'role'    => 'system',
-                'content' => "معلومات مدرّبة من قاعدة معرفة المتجر (استخدمها إذا كانت ذات صلة بسؤال العميل، وأجب بنفس لغة العميل، ولا تخترع أسعارًا أو سياسات غير موجودة فيها):\n" . $text,
+                'content' => "معلومات مدرّبة من قاعدة معرفة المتجر (استخدمها إذا كانت ذات صلة بسؤال العميل، وأجب بنفس لغة العميل، ولا تخترع أسعارًا أو سياسات غير موجودة فيها). عند التعارض بين معلومة عامة ومعلومة خاصة/استثناء (مثل مواعيد يوم الجمعة أو الضمان) اعتمد المعلومة الخاصة الأكثر تفصيلًا ولا تقل إن الفرع مغلق إذا وُجدت مواعيد لذلك اليوم:\n" . $text,
             ];
         }
 

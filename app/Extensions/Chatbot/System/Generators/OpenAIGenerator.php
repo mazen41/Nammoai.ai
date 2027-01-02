@@ -92,7 +92,7 @@ class OpenAIGenerator extends Generator
 
             foreach ($calls as $call) {
 
-                if ($this->embeddings->isEmpty()) {
+                if (! isset($this->embeddings) || $this->embeddings->isEmpty()) {
                     continue;
                 }
 
@@ -121,11 +121,13 @@ class OpenAIGenerator extends Generator
             }
 
             if ($callAgain) {
-                if ($ecommerceUi !== null && ! $hasKnowledgeBaseCall) {
-                    $aiText = implode(' ', array_column($ecommerceToolResults, 'content'));
-
-                    return '<p>' . e($aiText) . '</p>' . $ecommerceUi;
-                }
+                // Always run a final LLM pass so multi-part questions
+                // (price + shipping, etc.) are answered completely using
+                // tool results AND the trained knowledge-base context.
+                $body['messages'][] = [
+                    'role'    => 'system',
+                    'content' => 'Answer EVERY part of the customer\'s latest message (e.g. price AND shipping AND hours) in one reply, using the tool results and trained knowledge above. Reply in the same language as the customer (English question = English answer including any product intro; Arabic = Arabic). If a tool result says there is no exact match / not available, say so explicitly first and label alternatives as suggestions (اقتراحات), never as matches. For cheapest/most-expensive, answer with the single product given. Include prices exactly as given; never invent prices, policies or availability. Tolerate typos (e.g. فسطان = فستان, سهر = سعر).',
+                ];
 
                 $body['stream'] = true;
                 $body['stream_options'] = [
@@ -161,9 +163,9 @@ class OpenAIGenerator extends Generator
                     }
                 }
 
-                $aiText = $text ?: 'Sorry, I can\'t answer that.';
+                $aiText = $text ?: (implode(' ', array_column($ecommerceToolResults, 'content')) ?: 'Sorry, I can\'t answer that.');
 
-                return $ecommerceUi !== null ? '<p>' . e($aiText) . '</p>' . $ecommerceUi : $aiText;
+                return $ecommerceUi !== null ? '<p>' . e($aiText) . '</p><!--ECOMMERCE_UI-->' . $ecommerceUi : $aiText;
             }
         }
 
@@ -248,7 +250,46 @@ class OpenAIGenerator extends Generator
             ];
         }
 
+        $histories[] = [
+            'role'    => 'system',
+            'content' => 'LANGUAGE RULE (overrides any Arabic-only instruction when the customer writes in another language): always reply in the same language as the customer\'s latest message. English question = full English answer. Arabic is the default when the customer writes Arabic. Answer every part of multi-part questions. Tolerate Arabic typos (فسطان = فستان, سهر = سعر, بكام = كم السعر).',
+        ];
+
+        $articles = $this->linkedArticlesContext();
+        if ($articles !== '') {
+            $histories[] = [
+                'role'    => 'system',
+                'content' => "مقالات قاعدة المعرفة المرتبطة بهذا البوت (استخدمها إذا كانت ذات صلة، وأجب بلغة العميل):\n" . $articles,
+            ];
+        }
+
         return $histories;
+    }
+
+    /** Title+content of knowledge-base articles linked to this chatbot. */
+    protected function linkedArticlesContext(): string
+    {
+        try {
+            $id = (string) $this->chatbot->getKey();
+            $articles = \App\Extensions\Chatbot\System\Models\ChatbotKnowledgeBaseArticle::query()
+                ->where(function ($q) use ($id) {
+                    $q->whereRaw('JSON_CONTAINS(chatbots, ?)', ['"' . $id . '"'])
+                      ->orWhereRaw('JSON_CONTAINS(chatbots, ?)', [$id]);
+                })
+                ->get(['title', 'content']);
+        } catch (\Throwable) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($articles as $article) {
+            $content = trim(strip_tags((string) $article->content));
+            if ($content !== '') {
+                $parts[] = '# ' . $article->title . "\n" . $content;
+            }
+        }
+
+        return mb_substr(implode("\n---\n", $parts), 0, 6000);
     }
 
     protected function humanAgentConditions(): ?array

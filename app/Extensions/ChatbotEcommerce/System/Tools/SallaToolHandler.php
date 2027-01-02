@@ -43,14 +43,18 @@ class SallaToolHandler
      * are accepted from Gemini's function call but intentionally not
      * forwarded to Salla. Salla returns newest products by default.
      */
-    private function getProducts(string $query = '', string $orderby = 'date', string $order = 'desc'): array
+    private function getProducts(string $query = '', string $orderby = 'date', string $order = 'desc', $categoryId = null): array
     {
         $params = [
-            'per_page' => 5,
+            'per_page' => 20,
         ];
 
         if (!empty($query)) {
             $params['keyword'] = $query;
+        }
+
+        if (!empty($categoryId)) {
+            $params['category_id'] = $categoryId;
         }
 
         Log::info('Salla getProducts request', [
@@ -282,7 +286,8 @@ class SallaToolHandler
                 'status' => $order['status']['name'] ?? $order['status'] ?? 'Unknown',
                 'total' => $order['total']['amount'] ?? '0',
                 'currency' => $order['total']['currency'] ?? 'SAR',
-                'customer_name' => $order['customer']['first_name'] . ' ' . $order['customer']['last_name'],
+                'customer_name' => trim(($order['customer']['first_name'] ?? '') . ' ' . ($order['customer']['last_name'] ?? '')),
+                'phone' => $order['customer']['mobile'] ?? $order['customer']['phone'] ?? $order['shipping']['receiver']['phone'] ?? '',
                 'created_at' => $order['created_at'] ?? '',
             ];
         }

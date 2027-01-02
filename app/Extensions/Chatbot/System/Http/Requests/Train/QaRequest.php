@@ -11,6 +11,7 @@ class QaRequest extends FormRequest
     {
         return [
             'id'         => 'required|exists:' . (new Chatbot)->getTable() . ',id',
+            'embedding_id' => ['nullable', 'integer'],
             'question'   => ['required', 'string'],
             'answer'     => ['required', 'string'],
         ];

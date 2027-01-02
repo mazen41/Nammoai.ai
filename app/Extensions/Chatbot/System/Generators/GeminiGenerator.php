@@ -164,13 +164,7 @@ class GeminiGenerator extends Generator
             }
 
             if ($callAgain) {
-                if ($ecommerceUi !== null && ! $hasKnowledgeBaseCall) {
-                    $aiText = implode(' ', $ecommerceAiContents);
-
-                    // Use a sentinel separator so plain-text channels (e.g. Messenger)
-                    // can extract only the text portion without the HTML carousel.
-                    return $aiText . '<!--ECOMMERCE_UI-->' . $ecommerceUi;
-                }
+                // Final LLM pass always: answer ALL parts of the question.
 
                 // Make another call with function results
                 $body['contents'] = $contents;

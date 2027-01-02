@@ -60,7 +60,13 @@ class ChatbotTrainController extends Controller
 
         $this->authorize('train', $chatbot);
 
-        $chatbot->embeddings()->whereIn('id', $request->validated('data'))->delete();
+        $rows = $chatbot->embeddings()->whereIn('id', $request->validated('data'))->get();
+        foreach ($rows as $row) {
+            if ($row->file) {
+                \Illuminate\Support\Facades\Storage::disk('public')->delete($row->file);
+            }
+            $row->delete();
+        }
 
         return response()->json([
             'message' => __('Embedding deleted successfully'),
@@ -85,8 +91,9 @@ class ChatbotTrainController extends Controller
 
         $data = $request->validated('data');
 
+        // Explicit IDs = force retrain, even if already trained.
         $embeddings = ChatbotEmbedding::query()
-            ->whereNull('trained_at')
+            ->where('chatbot_id', $chatbot->getKey())
             ->whereIn('id', $data)
             ->get();
 
@@ -143,16 +150,22 @@ class ChatbotTrainController extends Controller
 
         $this->authorize('train', $chatbot);
 
-        ChatbotEmbedding::query()
-            ->create([
-                'type'       => EmbeddingTypeEnum::text,
+        ChatbotEmbedding::query()->updateOrCreate(
+            [
+                'id'         => $request->validated('embedding_id') ?: 0,
                 'chatbot_id' => $chatbot->getKey(),
+            ],
+            [
+                'type'       => EmbeddingTypeEnum::text,
                 'url'        => null,
                 'file'       => null,
                 'engine'     => EngineEnum::OPEN_AI->value,
                 'title'      => $request->validated('title'),
                 'content'    => $request->validated('content'),
-            ]);
+                'embedding'  => null,
+                'trained_at' => null,
+            ]
+        );
 
         return ChatbotEmbeddingResource::collection(
             $chatbot->embeddings()
@@ -174,16 +187,23 @@ class ChatbotTrainController extends Controller
 
         $this->authorize('train', $chatbot);
 
-        ChatbotEmbedding::query()
-            ->create([
-                'type'       => EmbeddingTypeEnum::qa,
+        // Edit in place when embedding_id is given — no duplicates.
+        ChatbotEmbedding::query()->updateOrCreate(
+            [
+                'id'         => $request->validated('embedding_id') ?: 0,
                 'chatbot_id' => $chatbot->getKey(),
+            ],
+            [
+                'type'       => EmbeddingTypeEnum::qa,
                 'url'        => null,
                 'file'       => null,
                 'engine'     => EngineEnum::OPEN_AI->value,
                 'title'      => $request->validated('question'),
                 'content'    => $request->validated('question') . ' : ' . $request->validated('answer'),
-            ]);
+                'embedding'  => null,
+                'trained_at' => null,
+            ]
+        );
 
         return ChatbotEmbeddingResource::collection(
             $chatbot->embeddings()

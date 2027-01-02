@@ -82,22 +82,73 @@ class KnowledgeBase
             ->whereNotNull('trained_at')
             ->get();
 
-        $terms = array_values(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query)) ?: [], fn ($t) => mb_strlen($t) > 2));
+        $terms = array_values(array_filter(
+            preg_split('/[^\p{L}\p{N}]+/u', self::normalizeArabic(mb_strtolower($query))) ?: [],
+            fn ($t) => mb_strlen($t) > 2
+        ));
 
         $scored = $rows->map(function ($row) use ($terms) {
-            $haystack = mb_strtolower((string) $row->title . ' ' . (string) $row->content);
+            $normalized = self::normalizeArabic(mb_strtolower((string) $row->title . ' ' . (string) $row->content));
+            // Arabic PDF extraction often yields presentation forms in visual
+            // (reversed) order — also search the reversed text so ضمان/الجمعة match.
+            $haystack = $normalized . ' ' . self::reverseString($normalized);
             $score = 0;
             foreach ($terms as $term) {
                 $score += substr_count($haystack, $term);
             }
 
-            return ['content' => (string) $row->content, 'score' => $score];
+            return ['content' => self::readableArabic((string) $row->content), 'score' => $score];
         })->sortByDesc('score');
 
         $matched = $scored->filter(fn ($r) => $r['score'] > 0)->take($limit);
         $picked = $matched->isNotEmpty() ? $matched : $scored->take($limit);
 
         return $picked->pluck('content')->values()->all();
+    }
+
+    /** NFKC (presentation forms -> standard letters) + Arabic letter unification. */
+    public static function normalizeArabic(string $text): string
+    {
+        if (class_exists(\Normalizer::class)) {
+            $text = \Normalizer::normalize($text, \Normalizer::FORM_KC) ?: $text;
+        }
+        $text = str_replace(
+            ['ة', 'ى', 'إ', 'أ', 'آ', 'ؤ', 'ئ', 'ـ'],
+            ['ه', 'ي', 'ا', 'ا', 'ا', 'و', 'ي', ''],
+            $text
+        );
+        // Strip Arabic diacritics.
+        return preg_replace('/[\x{064B}-\x{0652}]/u', '', $text) ?? $text;
+    }
+
+    public static function reverseString(string $text): string
+    {
+        return implode('', array_reverse(mb_str_split($text)));
+    }
+
+    /**
+     * Make extracted Arabic PDF text readable: presentation-form lines are
+     * stored in visual order, so reverse Arabic-heavy lines back to logical.
+     */
+    public static function readableArabic(string $text): string
+    {
+        if (! preg_match('/[\x{FB50}-\x{FEFF}]/u', $text)) {
+            return $text;
+        }
+        $lines = explode("\n", $text);
+        foreach ($lines as &$line) {
+            $normalized = class_exists(\Normalizer::class)
+                ? (\Normalizer::normalize($line, \Normalizer::FORM_KC) ?: $line)
+                : $line;
+            $arabic = preg_match_all('/\p{Arabic}/u', $normalized);
+            $latin = preg_match_all('/[A-Za-z]/', $normalized);
+            if ($arabic > 0 && $arabic >= $latin) {
+                $line = self::reverseString($normalized);
+            } else {
+                $line = $normalized;
+            }
+        }
+        return implode("\n", $lines);
     }
 
     public function generator(EntityEnum $entityEnum): EmbedderInterface

@@ -11,6 +11,7 @@ class TextRequest extends FormRequest
     {
         return [
             'id'      => 'required|exists:' . (new Chatbot)->getTable() . ',id',
+            'embedding_id' => ['nullable', 'integer'],
             'title'   => ['required', 'string'],
             'content' => ['required', 'string'],
         ];

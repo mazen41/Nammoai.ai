@@ -20,7 +20,7 @@ class PdfParser
             ->parseFile($this->getPath())
             ->getText();
 
-        $this->setText($content);
+        $this->setText(\App\Extensions\Chatbot\System\Tools\KnowledgeBase::readableArabic($content));
 
         return $this->getText();
     }
