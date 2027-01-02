@@ -58,7 +58,7 @@ class GeminiGenerator extends Generator
                 'body'   => $result->body(),
                 'model'  => $this->getEntity()->value,
             ]);
-            return 'Sorry, there was an error processing your request. (Gemini API error ' . $result->status() . ')';
+            return 'عذرًا، تعذّر الرد الآن بسبب مشكلة في مزوّد الذكاء الاصطناعي (Gemini، رمز الخطأ ' . $result->status() . '). يرجى المحاولة لاحقًا.';
         }
 
         Log::info('GeminiGenerator: API response', [

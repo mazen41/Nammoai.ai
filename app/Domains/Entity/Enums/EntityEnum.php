@@ -219,6 +219,8 @@ enum EntityEnum: string
     case AWS_BEDROCK = 'aws_bedrock';
 
     // Gemini
+    case GEMINI_2_5_FLASH = 'gemini-2.5-flash';
+
     case GEMINI_2_5_FLASH_PREVIEW_05_20 = 'gemini-2.5-flash-preview-05-20';
     case GEMINI_3_PRO_PREVIEW = 'gemini-3-pro-preview';
     case GEMINI_3_1_PRO_PREVIEW = 'gemini-3.1-pro-preview';
@@ -235,6 +237,8 @@ enum EntityEnum: string
     case GEMINI_3_5_FLASH_LITE = 'gemini-3.5-flash-lite';
     case GEMINI_3_6_FLASH = 'gemini-3.6-flash';
     case GEMINI_TEXT_EMBEDDING_004 = 'text-embedding-004';
+
+    case GEMINI_EMBEDDING_001 = 'gemini-embedding-001';
 
     case CLIPDROP = 'clipdrop';
 
@@ -702,6 +706,7 @@ enum EntityEnum: string
             self::GEMINI_2_0_FLASH_LITE => 0.0004,
             self::GEMINI_2_0_FLASH,
             self::GEMINI_1_5_FLASH               => 0.0005,
+            self::GEMINI_2_5_FLASH              => 0.0033,
             self::GEMINI_2_5_FLASH_PREVIEW_05_20 => 0.0033,
             self::GEMINI_3_FLASH,
             self::GEMINI_3_1_FLASH_LIVE_PREVIEW => 0.0040,
@@ -867,6 +872,7 @@ enum EntityEnum: string
             self::VOYAGE_LARGE_2,
             self::VOYAGE_CODE_2,
             self::GEMINI_EMBEDDING_EXP,
+            self::GEMINI_EMBEDDING_001,
             self::GEMINI_TEXT_EMBEDDING_004 => 0.01,
 
             // Music
@@ -1041,6 +1047,7 @@ enum EntityEnum: string
             // Gemini
             self::GEMINI_3_PRO_PREVIEW             => __('Gemini 3 Pro Preview The most intelligent model family to date, built on a foundation of state-of-the-art reasoning.'),
             self::GEMINI_3_1_PRO_PREVIEW           => __('Gemini 3.1 Pro Preview Refined performance and reliability, thinking, multimodal, function calling, structured outputs.'),
+            self::GEMINI_2_5_FLASH                => __('Gemini 2.5 Flash Adaptive thinking, cost efficiency'),
             self::GEMINI_2_5_FLASH_PREVIEW_05_20   => __('Gemini 2.5 Flash Preview 05-20 Adaptive thinking, cost efficiency'),
             self::GEMINI_2_5_PRO                   => __('Gemini 2.5 Pro Preview Enhanced thinking and reasoning, multimodal understanding, advanced coding, and more'),
             self::GEMINI_DEEP_RESEARCH             => __('Gemini Deep Research (Multi-step web research with detailed reports)'),
@@ -1055,6 +1062,7 @@ enum EntityEnum: string
             self::GEMINI_3_6_FLASH                 => __('Gemini 3.6 Flash Frontier intelligence for code generation, agentic execution, and spatial reasoning'),
             self::GEMINI_EMBEDDING_EXP             => __('Gemini Embedding Measuring the relatedness of text strings'),
             self::GEMINI_TEXT_EMBEDDING_004        => __('Gemini Text Embeding 004'),
+            self::GEMINI_EMBEDDING_001             => __('Gemini Embedding 001'),
             // Deepseek
             self::DEEPSEEK_CHAT     => __('Deepseek Chat'),
             self::DEEPSEEK_REASONER => __('Deepseek DeepSeek-R1'),
@@ -1356,6 +1364,7 @@ enum EntityEnum: string
             // Gemini
             self::GEMINI_3_PRO_PREVIEW,
             self::GEMINI_3_1_PRO_PREVIEW,
+            self::GEMINI_2_5_FLASH,
             self::GEMINI_2_5_FLASH_PREVIEW_05_20,
             self::GEMINI_2_5_PRO,
             self::GEMINI_DEEP_RESEARCH,
@@ -1369,6 +1378,7 @@ enum EntityEnum: string
             self::GEMINI_3_5_FLASH_LITE,
             self::GEMINI_3_6_FLASH,
             self::GEMINI_EMBEDDING_EXP,
+            self::GEMINI_EMBEDDING_001,
             self::GEMINI_TEXT_EMBEDDING_004,
             // Lyria (Google Gemini)
             self::LYRIA_3_CLIP,
@@ -1563,6 +1573,7 @@ enum EntityEnum: string
             // Gemini
             self::GEMINI_3_PRO_PREVIEW             => Gemini\Gemini3ProPreviewDriver::class,
             self::GEMINI_3_1_PRO_PREVIEW           => Gemini\Gemini31ProPreviewDriver::class,
+            self::GEMINI_2_5_FLASH                => Gemini\Gemini25FlashDriver::class,
             self::GEMINI_2_5_FLASH_PREVIEW_05_20   => Gemini\Gemini25FlashPreview0417Driver::class,
             self::GEMINI_2_5_PRO                   => Gemini\Gemini25ProExp0325Driver::class,
             self::GEMINI_DEEP_RESEARCH             => Gemini\GeminiDeepResearchDriver::class,
@@ -1577,6 +1588,7 @@ enum EntityEnum: string
             self::GEMINI_3_6_FLASH                 => Gemini\Gemini36FlashDriver::class,
             self::GEMINI_EMBEDDING_EXP             => Gemini\GeminiEmbeddingExpDriver::class,
             self::GEMINI_TEXT_EMBEDDING_004        => Gemini\GeminiTextEmbeding004Driver::class,
+            self::GEMINI_EMBEDDING_001             => Gemini\GeminiEmbedding001Driver::class,
             // Lyria (Google Gemini)
             self::LYRIA_3_CLIP                    => Gemini\Lyria3ClipDriver::class,
             self::LYRIA_3_PRO                     => Gemini\Lyria3ProDriver::class,
@@ -1838,6 +1850,7 @@ enum EntityEnum: string
             // Gemini
             self::GEMINI_3_PRO_PREVIEW             => 0.0001197,
             self::GEMINI_3_1_PRO_PREVIEW           => 0.0001197,
+            self::GEMINI_2_5_FLASH                => 0.00000333,
             self::GEMINI_2_5_FLASH_PREVIEW_05_20   => 0.00000333,
             self::GEMINI_2_5_PRO                   => 0.00001333,
             self::GEMINI_DEEP_RESEARCH             => 0.00001333,
@@ -1852,6 +1865,7 @@ enum EntityEnum: string
             self::GEMINI_3_5_FLASH_LITE            => 0.00000333,
             self::GEMINI_3_6_FLASH                 => 0.00001,
             self::GEMINI_TEXT_EMBEDDING_004        => 0.00001,
+            self::GEMINI_EMBEDDING_001             => 0.00001,
 
             // Lyria (Google Gemini) - per song pricing
             self::LYRIA_3_CLIP => 0.04,
@@ -2120,6 +2134,7 @@ enum EntityEnum: string
                 self::VOYAGE_LARGE_2,
             ],
             EngineEnum::GEMINI => [
+                self::GEMINI_EMBEDDING_001,
                 self::GEMINI_TEXT_EMBEDDING_004,
                 self::GEMINI_EMBEDDING_EXP,
             ],
@@ -2138,6 +2153,7 @@ enum EntityEnum: string
             self::TEXT_EMBEDDING_3_SMALL,
             self::TEXT_EMBEDDING_3_LARGE,
             self::GEMINI_TEXT_EMBEDDING_004,
+            self::GEMINI_EMBEDDING_001,
             self::GEMINI_EMBEDDING_EXP,
             self::VOYAGE_2,
             self::VOYAGE_CODE_2,

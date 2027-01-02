@@ -90,14 +90,13 @@ class ChatbotTrainController extends Controller
             ->whereIn('id', $data)
             ->get();
 
-        $aiEmbeddingModel = EntityEnum::TEXT_EMBEDDING_3_SMALL;
+        $aiEmbeddingModel = EntityEnum::tryFrom((string) $chatbot->getAttribute('ai_embedding_model'))
+            ?? EntityEnum::GEMINI_EMBEDDING_001;
 
-        if (! EntityEnum::from($chatbot->getAttribute('ai_embedding_model'))) {
+        if ($chatbot->getAttribute('ai_embedding_model') !== $aiEmbeddingModel->value) {
             $chatbot->update([
-                'ai_embedding_model' => EntityEnum::TEXT_EMBEDDING_3_SMALL->value,
+                'ai_embedding_model' => $aiEmbeddingModel->value,
             ]);
-
-            $aiEmbeddingModel = EntityEnum::TEXT_EMBEDDING_3_SMALL;
         }
 
         try {

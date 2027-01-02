@@ -4,6 +4,8 @@ namespace App\Extensions\Chatbot\System\Tools;
 
 use App\Domains\Entity\Enums\EntityEnum;
 use App\Extensions\Chatbot\System\Embedders\Contracts\EmbedderInterface;
+use App\Domains\Engine\Enums\EngineEnum;
+use App\Extensions\Chatbot\System\Embedders\GeminiEmbedder;
 use App\Extensions\Chatbot\System\Embedders\OpenAIEmbedder;
 use App\Extensions\Chatbot\System\Models\Chatbot;
 use Illuminate\Support\Collection;
@@ -64,7 +66,11 @@ class KnowledgeBase
 
     public function generator(EntityEnum $entityEnum): EmbedderInterface
     {
-        return app(OpenAIEmbedder::class)->setEntity($entityEnum)->setUser($this->chatbot->user);
+        $embedder = $entityEnum->engine() === EngineEnum::GEMINI
+            ? GeminiEmbedder::class
+            : OpenAIEmbedder::class;
+
+        return app($embedder)->setEntity($entityEnum)->setUser($this->chatbot->user);
     }
 
     private function cosineSimilarity($vec1, $vec2)
@@ -72,6 +78,11 @@ class KnowledgeBase
         $dot_product = 0.0;
         $vec1_magnitude = 0.0;
         $vec2_magnitude = 0.0;
+
+        // Vectors from a different embedding model/dimension cannot be compared.
+        if (count($vec1) !== count($vec2)) {
+            return 0.0;
+        }
 
         $length = count($vec1);
 

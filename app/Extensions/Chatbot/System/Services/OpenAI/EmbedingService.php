@@ -4,6 +4,8 @@ namespace App\Extensions\Chatbot\System\Services\OpenAI;
 
 use App\Domains\Entity\Enums\EntityEnum;
 use App\Extensions\Chatbot\System\Embedders\Contracts\EmbedderInterface;
+use App\Domains\Engine\Enums\EngineEnum;
+use App\Extensions\Chatbot\System\Embedders\GeminiEmbedder;
 use App\Extensions\Chatbot\System\Embedders\OpenAIEmbedder;
 use App\Extensions\Chatbot\System\Models\Chatbot;
 use App\Extensions\Chatbot\System\ValueObjects\Embedding;
@@ -65,7 +67,11 @@ class EmbedingService
 
     public function generator(): EmbedderInterface
     {
-        return app(OpenAIEmbedder::class)
+        $embedder = $this->getEntity()->engine() === EngineEnum::GEMINI
+            ? GeminiEmbedder::class
+            : OpenAIEmbedder::class;
+
+        return app($embedder)
             ->setEntity($this->getEntity());
     }
 
